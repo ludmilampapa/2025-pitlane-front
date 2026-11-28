@@ -37,6 +37,7 @@ import { useCalorieProgressRefresh } from '@/lib/contexts/CalorieProgressContext
 import { PrimaryBadgeDisplay } from '@/components/profile/PrimaryBadgeDisplay';
 import { BadgeSelectionModal } from '@/components/profile/BadgeSelectionModal';
 import { ChallengeCheckInStatus } from '@/components/challenges/ChallengeCheckInStatus';
+import { triggerBadgeCheck } from '@/components/common/BadgeUnlockWatcher';
 import { isAutoTrackedChallenge } from '@/lib/utils/challengeRules';
 import type {
   Challenge,
@@ -192,7 +193,14 @@ export function GamificationHub({
   const weekDays = useMemo(() => getWeekDays(), []);
 
   const handleCheckInToday = async () => {
-    if (!currentItem || currentItem.progress?.todayCompleted || markingToday) return;
+    if (
+      !currentItem ||
+      currentItem.progress?.todayCompleted ||
+      markingToday ||
+      isAutoTrackedChallenge(currentItem.challenge)
+    ) {
+      return;
+    }
     const todayIso = formatLocalYMD(new Date());
     setMarkingToday(true);
     try {
@@ -212,6 +220,7 @@ export function GamificationHub({
         description: `Completed today: ${currentItem.challenge.name}`,
       });
       await loadActiveChallenges();
+      triggerBadgeCheck();
     } catch (err) {
       toast.error('Check-in failed', {
         description: err instanceof Error ? err.message : 'Please try again.',
@@ -423,8 +432,17 @@ export function GamificationHub({
                       <p className="text-xs text-muted-foreground">{currentItem.challenge.description}</p>
                     )}
                     <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                      <Utensils className="h-3.5 w-3.5 shrink-0" />
-                      Log your meals to track whether you completed this challenge.
+                      {isAutoTrackedChallenge(currentItem.challenge) ? (
+                        <>
+                          <Utensils className="h-3.5 w-3.5 shrink-0" />
+                          Log your meals to track whether you completed this challenge.
+                        </>
+                      ) : (
+                        <>
+                          <Flame className="h-3.5 w-3.5 shrink-0" />
+                          Check in daily below to keep your streak going.
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>

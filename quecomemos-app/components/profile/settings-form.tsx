@@ -97,6 +97,11 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
 
   const updateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedUsername = profileData.username.trim();
+    if (!trimmedUsername || trimmedUsername.length > 30) {
+      showError('Validation Error', 'Username must be between 1 and 30 characters.');
+      return;
+    }
     setIsUpdatingProfile(true);
 
     try {
@@ -319,6 +324,8 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
                   value={profileData.username || ''}
                   onChange={(e) => setProfileData(prev => ({ ...prev, username: e.target.value }))}
                   placeholder="Enter username"
+                  maxLength={30}
+                  required
                   disabled={isUpdatingProfile}
                   className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
                 />

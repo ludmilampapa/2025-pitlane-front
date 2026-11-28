@@ -248,8 +248,21 @@ export default function GroupChallengesPage() {
       return;
     }
     const todayYmdNow = formatLocalYMD(new Date());
+    const editingChallenge =
+      editingChallengeId !== null
+        ? challenges.find((c) => c.ChallengeID === editingChallengeId) ?? null
+        : null;
+    const originalStartYmd = editingChallenge?.startDate.slice(0, 10) ?? null;
     if (editingChallengeId === null && form.startDate < todayYmdNow) {
       setError('The From date must be today or in the future.');
+      return;
+    }
+    if (
+      editingChallengeId !== null &&
+      form.startDate !== originalStartYmd &&
+      form.startDate < todayYmdNow
+    ) {
+      setError('The From date cannot be moved into the past.');
       return;
     }
     if (form.endDate < todayYmdNow) {
@@ -359,36 +372,56 @@ export default function GroupChallengesPage() {
               <form onSubmit={createChallenge} className="grid gap-4 md:grid-cols-2">
                 <Input className="md:col-span-2" placeholder="Challenge name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                 <Textarea className="md:col-span-2" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              <div className="space-y-1.5">
-                <label htmlFor="challenge-start-date" className="text-sm font-medium text-foreground">
-                  From
-                </label>
-                <Input
-                  id="challenge-start-date"
-                  type="date"
-                  value={form.startDate}
-                  min={editingChallengeId === null ? formatLocalYMD(new Date()) : undefined}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="challenge-end-date" className="text-sm font-medium text-foreground">
-                  To
-                </label>
-                <Input
-                  id="challenge-end-date"
-                  type="date"
-                  value={form.endDate}
-                  min={
-                    form.startDate && form.startDate > formatLocalYMD(new Date())
-                      ? form.startDate
-                      : formatLocalYMD(new Date())
-                  }
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                  required
-                />
-              </div>
+              {(() => {
+                const todayYmdForm = formatLocalYMD(new Date());
+                const editingChallenge =
+                  editingChallengeId !== null
+                    ? challenges.find((c) => c.ChallengeID === editingChallengeId) ?? null
+                    : null;
+                const isStartDateLocked = Boolean(
+                  editingChallenge && editingChallenge.startDate.slice(0, 10) < todayYmdForm
+                );
+                return (
+                  <>
+                    <div className="space-y-1.5">
+                      <label htmlFor="challenge-start-date" className="text-sm font-medium text-foreground">
+                        From
+                      </label>
+                      <Input
+                        id="challenge-start-date"
+                        type="date"
+                        value={form.startDate}
+                        min={isStartDateLocked ? undefined : todayYmdForm}
+                        disabled={isStartDateLocked}
+                        onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                        required
+                      />
+                      {isStartDateLocked && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Locked because this challenge has already started.
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="challenge-end-date" className="text-sm font-medium text-foreground">
+                        To
+                      </label>
+                      <Input
+                        id="challenge-end-date"
+                        type="date"
+                        value={form.endDate}
+                        min={
+                          form.startDate && form.startDate > todayYmdForm
+                            ? form.startDate
+                            : todayYmdForm
+                        }
+                        onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                        required
+                      />
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="md:col-span-2 space-y-2">
                 <span className="text-sm font-medium text-foreground">Completion goal</span>

@@ -885,8 +885,8 @@ export default function GroupInfoPage() {
                             Pending
                           </Badge>
 
-                          {/* Cancel button - only show if current user sent the invitation */}
-                          {invitation.invitedById === currentUserId && (
+                          {/* Cancel button - shown for group admins or the user who sent the invitation */}
+                          {(isUserAdmin() || invitation.invitedById === currentUserId) && (
                             <Button
                               variant="ghost"
                               size="sm"

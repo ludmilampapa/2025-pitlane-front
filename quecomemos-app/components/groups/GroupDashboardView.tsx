@@ -17,12 +17,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { API_BASE_URL } from '@/lib/config/api';
+import { useUser } from '@/lib/contexts/UserContext';
 import { useCalorieProgressRefresh } from '@/lib/contexts/CalorieProgressContext';
 import { ChallengeRanking } from '@/components/challenges/ChallengeRanking';
 import { ChallengeCheckInStatus } from '@/components/challenges/ChallengeCheckInStatus';
 import { WeeklyMenuCalendar } from '@/components/groups/WeeklyMenuCalendar';
 import { useChallengeStreak } from '@/lib/hooks/useChallengeStreak';
 import { formatLocalYMD, useWeeklyMenu } from '@/lib/hooks/useWeeklyMenu';
+import { isAutoTrackedChallenge } from '@/lib/utils/challengeRules';
+import {
+  isMealCompatibleWithRestrictions,
+  type RestrictionItem,
+} from '@/lib/utils/dietaryCompatibility';
 import { formatYMDDisplay } from '@/lib/utils/timezone';
 import type { Challenge, ChallengeRankingRow } from '@/lib/types/groupChallenges';
 import type { Meal } from '@/lib/contexts/MealsContext';
@@ -35,10 +41,13 @@ interface GroupDashboardViewProps {
 
 export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboardViewProps) {
   const router = useRouter();
+  const { userData } = useUser();
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [selectedChallengeId, setSelectedChallengeId] = useState<number | null>(null);
   const [ranking, setRanking] = useState<ChallengeRankingRow[]>([]);
   const [meals, setMeals] = useState<Meal[]>([]);
+  const [groupRestrictions, setGroupRestrictions] = useState<RestrictionItem[]>([]);
+  const [catalogRestrictions, setCatalogRestrictions] = useState<RestrictionItem[]>([]);
   const [, setLoadingChallenges] = useState(true);
 
   const todayYmd = useMemo(() => formatLocalYMD(new Date()), []);
@@ -68,9 +77,11 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
     async function loadChallenges() {
       setLoadingChallenges(true);
       try {
-        const [challengesRes, mealsRes] = await Promise.all([
+        const [challengesRes, mealsRes, dietRes, catRes] = await Promise.all([
           fetch(`${API_BASE_URL}/groups/${groupId}/challenges`),
           fetch(`${API_BASE_URL}/meals/all`).catch(() => null),
+          fetch(`${API_BASE_URL}/groups/${groupId}/dietary-info`).catch(() => null),
+          fetch(`${API_BASE_URL}/dietary-restrictions`).catch(() => null),
         ]);
         if (!challengesRes.ok) throw new Error('Failed to load challenges');
         const data = (await challengesRes.json()) as Challenge[];
@@ -78,6 +89,22 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
         if (mealsRes && mealsRes.ok) {
           const mealsData = (await mealsRes.json()) as Meal[];
           if (!cancelled && Array.isArray(mealsData)) setMeals(mealsData);
+        }
+        if (catRes && catRes.ok) {
+          const catData = (await catRes.json()) as RestrictionItem[];
+          if (!cancelled && Array.isArray(catData)) setCatalogRestrictions(catData);
+        }
+        if (dietRes && dietRes.ok) {
+          const dietData = (await dietRes.json()) as {
+            dietaryRestrictions?: RestrictionItem[];
+          };
+          if (!cancelled) {
+            setGroupRestrictions(
+              (dietData.dietaryRestrictions || []).filter(
+                (r) => r.DietaryRestrictionID !== 0 && !r.name.toLowerCase().includes('everyone')
+              )
+            );
+          }
         }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : 'Could not load challenges');
@@ -111,14 +138,30 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
     return Math.round(ranking.reduce((sum, row) => sum + row.percentage, 0) / ranking.length);
   }, [ranking]);
 
+  const compatibleMeals = useMemo(() => {
+    const reqMap = new Map<number, RestrictionItem>();
+    groupRestrictions.forEach((r) => reqMap.set(r.DietaryRestrictionID, r));
+    (userData?.preferences?.dietaryRestrictions || []).forEach((id) => {
+      if (id !== 0 && !reqMap.has(id)) {
+        const found = catalogRestrictions.find((c) => c.DietaryRestrictionID === id);
+        reqMap.set(id, { DietaryRestrictionID: id, name: found?.name || '' });
+      }
+    });
+    const requiredList = Array.from(reqMap.values());
+    return meals.filter((meal) => isMealCompatibleWithRestrictions(meal, requiredList));
+  }, [meals, groupRestrictions, catalogRestrictions, userData?.preferences?.dietaryRestrictions]);
+
   const pendingProposals = useMemo(
     () =>
-      menu.entries.reduce(
-        (sum, entry) =>
-          sum + (entry.proposals || []).filter((proposal) => proposal.status === 'pending').length,
-        0
-      ),
-    [menu.entries]
+      menu.entries.reduce((sum, entry) => {
+        const entryYmd = (entry.date || '').slice(0, 10);
+        if (entryYmd && entryYmd < todayYmd) return sum;
+        return (
+          sum +
+          (entry.proposals || []).filter((proposal) => proposal.status === 'pending').length
+        );
+      }, 0),
+    [menu.entries, todayYmd]
   );
 
   const progress = streakHook.progress;
@@ -187,7 +230,8 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
         weekStart={menu.weekStart}
         onChangeWeek={menu.setWeekStart}
         onRefresh={menu.refresh}
-        meals={meals}
+        meals={compatibleMeals}
+        groupRestrictions={groupRestrictions}
         loading={menu.loading}
         mode="manage"
         onOpenManagePage={() => router.push(`/protected/groups/${groupId}/menu`)}
@@ -317,7 +361,7 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
                 </div>
 
                 <ChallengeCheckInStatus
-                  isAutoTracked={Boolean(selectedChallenge.pausedFoods?.length)}
+                  isAutoTracked={isAutoTrackedChallenge(selectedChallenge)}
                   todayCompleted={completedToday}
                   onCheckIn={streakHook.markToday}
                   actionLabel="Complete today"

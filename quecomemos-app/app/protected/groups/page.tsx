@@ -201,8 +201,7 @@ export default function GroupsPage() {
         throw new Error(errorData.error || 'Failed to register group meal consumption');
       }
 
-      const consumption = await response.json();
-      console.log('Group meal consumption registered successfully:', consumption);
+      await response.json();
       
       showSuccess(
         'Group Meal Registered Successfully!', 

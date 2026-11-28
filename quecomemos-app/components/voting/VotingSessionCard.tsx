@@ -180,13 +180,13 @@ export function VotingSessionCard({
   }, [updatedSession.status, updatedSession.group?.members?.length, updatedSession.proposals]);
 
   useEffect(() => {
-    if (shouldShowEarlyCompletion() && !showEarlyCompletion) {
+    if (canAdvancePhase && shouldShowEarlyCompletion() && !showEarlyCompletion) {
       const timer = setTimeout(() => {
         setShowEarlyCompletion(true);
       }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [updatedSession.status, updatedSession.proposals, shouldShowEarlyCompletion, showEarlyCompletion]);
+  }, [canAdvancePhase, updatedSession.status, updatedSession.proposals, shouldShowEarlyCompletion, showEarlyCompletion]);
 
   const ensureRandomPoolIfEmpty = useCallback(async () => {
     if ((updatedSession.proposals?.length || 0) > 0 || !userId) return;
@@ -1090,7 +1090,7 @@ export function VotingSessionCard({
                       <Button
                         onClick={handleConfirmVotes}
                         size="sm"
-                        disabled={loading}
+                        disabled={loading || expiredNow}
                         className="rounded-xl bg-primary text-xs text-primary-foreground hover:bg-primary/90"
                       >
                         <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
@@ -1213,7 +1213,9 @@ export function VotingSessionCard({
                           Meal Roulette Wheel
                         </h4>
                         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                          Load the pool onto an interactive spinning wheel, test your luck, and lock in your vote where it stops!
+                          {canAdvancePhase
+                            ? 'Load the pool onto an interactive spinning wheel and randomly crown the winning dish for the group!'
+                            : 'Load the pool onto an interactive spinning wheel, test your luck, and lock in your vote where it stops!'}
                         </p>
                       </div>
 
@@ -1239,12 +1241,12 @@ export function VotingSessionCard({
                       <MealProposalCard
                         key={proposal.MealProposalID}
                         proposal={proposal}
-                        canVote={canParticipate}
+                        canVote={canParticipate && !expiredNow}
                         isProposalPhase={false}
                         hasUserVoted={hasUserVoted(proposal)}
                         onVote={() => handleVote(proposal.MealProposalID)}
                         onUndoVote={() => handleUndoVote(proposal.MealProposalID)}
-                        disabled={loading}
+                        disabled={loading || expiredNow}
                         groupRestrictions={groupRestrictions}
                       />
                     ))}
@@ -1259,7 +1261,7 @@ export function VotingSessionCard({
                   session={updatedSession}
                   onVoteProposal={handleVote}
                   onUndoVoteProposal={handleUndoVote}
-                  onRouletteWinner={handleRouletteWin}
+                  onRouletteWinner={canAdvancePhase ? handleRouletteWin : undefined}
                 />
               )}
             </div>
@@ -1346,14 +1348,16 @@ export function VotingSessionCard({
           initialTab={proposeModalTab}
         />
 
-        <EarlyCompletionModal
-          isOpen={showEarlyCompletion}
-          onClose={() => setShowEarlyCompletion(false)}
-          onConfirm={handleEarlyCompleteVoting}
-          onContinue={() => setShowEarlyCompletion(false)}
-          session={updatedSession}
-          loading={loading}
-        />
+        {canAdvancePhase && (
+          <EarlyCompletionModal
+            isOpen={showEarlyCompletion}
+            onClose={() => setShowEarlyCompletion(false)}
+            onConfirm={handleEarlyCompleteVoting}
+            onContinue={() => setShowEarlyCompletion(false)}
+            session={updatedSession}
+            loading={loading}
+          />
+        )}
       </Card>
     </>
   );
