@@ -134,7 +134,7 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
           {badges.map((badge) => (
             <div
               key={badge.BadgeID}
-              className={`overflow-hidden rounded-xl border-2 p-4 ${getBadgeColor(badge.badgeType)}`}
+              className={`flex flex-col justify-between gap-3 overflow-hidden rounded-xl border-2 p-4 ${getBadgeColor(badge.badgeType)}`}
             >
               <div className="flex items-start gap-3">
                 <div className="h-9 w-9 flex-shrink-0">
@@ -155,25 +155,28 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="mb-1 truncate text-sm font-semibold">
+                  <h3 className="mb-1 text-sm font-semibold leading-snug">
                     {badge.name}
                   </h3>
-                  <p className="mb-3 line-clamp-2 text-xs opacity-85">
+                  <p className="text-xs leading-relaxed opacity-90">
                     {badge.description}
                   </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="outline" className="whitespace-nowrap text-xs">
-                      {formatBadgeType(badge.badgeType)}
-                    </Badge>
-                    <div className="flex items-center gap-1 whitespace-nowrap text-xs opacity-75">
-                      <Calendar className="h-3 w-3 shrink-0" />
-                      {new Date(badge.earnedAt).toLocaleDateString('en-US', {
-                        timeZone: 'America/Argentina/Buenos_Aires',
-                        day: 'numeric',
-                        month: 'short',
-                      })}
-                    </div>
-                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/15 pt-2.5">
+                <Badge
+                  variant="outline"
+                  className="whitespace-nowrap border-current/30 bg-background/50 text-xs text-current"
+                >
+                  {formatBadgeType(badge.badgeType)}
+                </Badge>
+                <div className="flex items-center gap-1 whitespace-nowrap text-xs opacity-80">
+                  <Calendar className="h-3.5 w-3.5 shrink-0" />
+                  {new Date(badge.earnedAt).toLocaleDateString('en-US', {
+                    timeZone: 'America/Argentina/Buenos_Aires',
+                    day: 'numeric',
+                    month: 'short',
+                  })}
                 </div>
               </div>
             </div>
@@ -182,26 +185,28 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
           {Array.from({ length: lockedCount }).map((_, idx) => (
             <div
               key={`locked-badge-${idx}`}
-              className="overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground opacity-80 select-none"
+              className="flex flex-col justify-between gap-3 overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground opacity-85 select-none"
             >
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="mb-1 truncate text-sm font-semibold text-foreground/75">
+                  <h3 className="mb-1 text-sm font-semibold leading-snug text-foreground/80">
                     ??? · Secret Badge
                   </h3>
-                  <p className="mb-3 line-clamp-2 text-xs text-muted-foreground">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     Keep playing, voting, and completing challenges to discover this badge.
                   </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="outline" className="whitespace-nowrap text-xs text-muted-foreground">
-                      Locked
-                    </Badge>
-                    <span className="whitespace-nowrap text-xs opacity-65">Undiscovered</span>
-                  </div>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                <Badge variant="outline" className="whitespace-nowrap text-xs text-muted-foreground">
+                  Locked
+                </Badge>
+                <span className="whitespace-nowrap text-xs text-muted-foreground/80">
+                  Undiscovered
+                </span>
               </div>
             </div>
           ))}

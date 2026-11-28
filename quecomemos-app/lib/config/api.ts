@@ -18,6 +18,6 @@ export const API_BASE_URL = getApiBaseUrl();
 if (typeof window !== 'undefined') {
   const validation = validateEnvironment();
   if (!validation.isValid) {
-    console.error('🚨 Environment validation failed:', validation.errors);
+    console.error('[config] Environment validation failed:', validation.errors);
   }
 }

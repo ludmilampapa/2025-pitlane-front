@@ -247,6 +247,15 @@ export default function GroupChallengesPage() {
       setError('The To date must be on or after the From date.');
       return;
     }
+    const todayYmdNow = formatLocalYMD(new Date());
+    if (editingChallengeId === null && form.startDate < todayYmdNow) {
+      setError('The From date must be today or in the future.');
+      return;
+    }
+    if (form.endDate < todayYmdNow) {
+      setError('The To date must be today or in the future.');
+      return;
+    }
 
     if (submittingChallenge) return;
     setSubmittingChallenge(true);
@@ -358,6 +367,7 @@ export default function GroupChallengesPage() {
                   id="challenge-start-date"
                   type="date"
                   value={form.startDate}
+                  min={editingChallengeId === null ? formatLocalYMD(new Date()) : undefined}
                   onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                   required
                 />
@@ -370,7 +380,11 @@ export default function GroupChallengesPage() {
                   id="challenge-end-date"
                   type="date"
                   value={form.endDate}
-                  min={form.startDate || undefined}
+                  min={
+                    form.startDate && form.startDate > formatLocalYMD(new Date())
+                      ? form.startDate
+                      : formatLocalYMD(new Date())
+                  }
                   onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                   required
                 />

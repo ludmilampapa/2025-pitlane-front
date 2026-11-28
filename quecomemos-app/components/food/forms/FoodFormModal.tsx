@@ -45,13 +45,6 @@ export function FoodFormModal({ isOpen, onClose, mode, existingFood }: FoodFormM
       }
 
       if (mode === 'edit' && existingFood?.id) {
-        // Update existing food - match EditForm.tsx implementation exactly
-        console.log('🔧 Editing food:', {
-          foodId: existingFood.id,
-          payload: foodPayload,
-          kcalToSend: foodPayload.kcalPerUnit || foodPayload.kCal
-        });
-        
         const response = await fetch(`${API_BASE_URL}/foods/${existingFood.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -66,13 +59,12 @@ export function FoodFormModal({ isOpen, onClose, mode, existingFood }: FoodFormM
 
         if (!response.ok) {
           const data = await response.json();
-          console.error('❌ Backend error:', data);
+          console.error('Failed to update food:', data);
           throw new Error(data.error || 'Failed to update food');
         }
 
         const updatedFood = await response.json();
-        console.log('✅ Backend response:', updatedFood);
-        
+
         // Update in global context - backend response first, then override with our values
         const finalUpdate = {
           ...updatedFood, // Backend response as base
@@ -82,8 +74,7 @@ export function FoodFormModal({ isOpen, onClose, mode, existingFood }: FoodFormM
           preferences: foodPayload.preferences || [],
           dietaryRestrictions: foodPayload.dietaryRestrictions || []
         };
-        
-        console.log('📝 Updating context with:', finalUpdate);
+
         updateFood(existingFood.id, finalUpdate);
         
         showSuccess(
