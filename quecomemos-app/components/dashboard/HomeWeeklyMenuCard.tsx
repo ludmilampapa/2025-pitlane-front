@@ -10,6 +10,7 @@ import {
   Coffee,
   Flame,
   Loader2,
+  Lock,
   Moon,
   Plus,
   Sun,
@@ -64,9 +65,12 @@ export function HomeWeeklyMenuCard({
         ymd,
         dayNum: Number(ymd.slice(8, 10)),
         isToday: ymd === todayYMD,
+        isPast: ymd < todayYMD,
       };
     });
   }, [menu.weekStart, todayYMD]);
+
+  const isSelectedDayPast = selectedDayYMD < todayYMD;
 
   useEffect(() => {
     if (!weekDays.some((d) => d.ymd === selectedDayYMD)) {
@@ -198,10 +202,14 @@ export function HomeWeeklyMenuCard({
                     type="button"
                     onClick={() => setSelectedDayYMD(day.ymd)}
                     className={`flex flex-col items-center gap-1 rounded-lg py-1.5 text-center transition-all ${isSelected
-                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      ? day.isPast
+                        ? 'bg-muted text-foreground ring-1 ring-border'
+                        : 'bg-primary text-primary-foreground shadow-sm'
                       : day.isToday
                         ? 'bg-secondary/15 text-foreground ring-1 ring-secondary/40'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        : day.isPast
+                          ? 'text-muted-foreground/60 hover:bg-muted/60 hover:text-muted-foreground'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       }`}
                   >
                     <span className="text-[10px] font-bold uppercase">{day.label}</span>
@@ -228,9 +236,17 @@ export function HomeWeeklyMenuCard({
 
             {/* Selected day's Breakfast / Lunch / Dinner */}
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {selectedDayDisplay}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {selectedDayDisplay}
+                </p>
+                {isSelectedDayPast && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <Lock className="h-2.5 w-2.5" />
+                    Past · Read-only
+                  </span>
+                )}
+              </div>
 
               {menu.loading ? (
                 <div className="space-y-2">
@@ -248,7 +264,9 @@ export function HomeWeeklyMenuCard({
                     return (
                       <div
                         key={key}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-2.5"
+                        className={`flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5 ${
+                          isSelectedDayPast ? 'bg-muted/30 opacity-75' : 'bg-background'
+                        }`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <span
@@ -264,7 +282,7 @@ export function HomeWeeklyMenuCard({
                               className={`truncate text-sm font-semibold ${dishName ? 'text-foreground' : 'text-muted-foreground/70 italic'
                                 }`}
                             >
-                              {dishName || 'Not planned yet'}
+                              {dishName || (isSelectedDayPast ? 'Not planned' : 'Not planned yet')}
                             </p>
                           </div>
                         </div>
@@ -275,13 +293,24 @@ export function HomeWeeklyMenuCard({
                             {kcal} kcal
                           </span>
                         ) : !dishName && activeGroupId ? (
-                          <Link
-                            href={`/protected/groups/${activeGroupId}/menu`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-                          >
-                            <Plus className="h-3 w-3" />
-                            {label}
-                          </Link>
+                          isSelectedDayPast ? (
+                            <span
+                              aria-disabled="true"
+                              title="Past days cannot be planned"
+                              className="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground opacity-70"
+                            >
+                              <Lock className="h-3 w-3" />
+                              {label}
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/protected/groups/${activeGroupId}/menu`}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                            >
+                              <Plus className="h-3 w-3" />
+                              {label}
+                            </Link>
+                          )
                         ) : null}
                       </div>
                     );
