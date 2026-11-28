@@ -15,7 +15,7 @@ export function getApiBaseUrl(): string {
   
   // In production, warn if still using localhost
   if (isProduction() && apiUrl.includes('localhost')) {
-    console.error('🚨 PRODUCTION ERROR: API URL is still pointing to localhost!');
+    console.error('[config] PRODUCTION ERROR: API URL is still pointing to localhost.');
     console.error('Set NEXT_PUBLIC_API_URL environment variable to your production backend URL');
     console.error('Expected: https://2025-pitlane-back.vercel.app');
     console.error('Current:', apiUrl);

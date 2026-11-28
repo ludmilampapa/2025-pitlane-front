@@ -3,8 +3,21 @@
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { API_BASE_URL } from '@/lib/config/api';
+import { triggerInboxNotificationsRefresh } from '@/lib/hooks/useInboxNotifications';
 
 let isPatched = false;
+
+const NOTIFYING_POST_PATTERNS = [
+  /\/foods\/?$/,
+  /\/meals\/?$/,
+  /\/consumptions\//,
+  /\/challenges/,
+  /\/groups\/?$/,
+  /\/groups\/\d+\/(invite|menu|challenges)/,
+  /\/voting\/sessions/,
+  /\/menu\/\d+\/proposals/,
+  /\/badges\//,
+];
 
 export function AuthFetchInterceptor() {
   useEffect(() => {
@@ -40,7 +53,20 @@ export function AuthFetchInterceptor() {
           }
         }
 
-        return originalFetch(input, { ...init, headers });
+        const method = (
+          init?.method ||
+          (input instanceof Request ? input.method : 'GET')
+        ).toUpperCase();
+        const response = await originalFetch(input, { ...init, headers });
+
+        if (method === 'POST' && response.ok) {
+          const path = url.slice(apiPrefix.length).split('?')[0];
+          if (NOTIFYING_POST_PATTERNS.some((re) => re.test(path))) {
+            triggerInboxNotificationsRefresh();
+          }
+        }
+
+        return response;
       }
 
       return originalFetch(input, init);

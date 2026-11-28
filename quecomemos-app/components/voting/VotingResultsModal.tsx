@@ -41,15 +41,31 @@ export function VotingResultsModal({
     return null;
   }
 
-  const sortedProposals = [...(session.proposals || [])].sort(
-    (a, b) => b.voteCount - a.voteCount
-  );
+  const sortedProposals = [...(session.proposals || [])].sort((a, b) => {
+    if (b.voteCount !== a.voteCount) return b.voteCount - a.voteCount;
+    if (a.MealProposalID === winnerProposal.MealProposalID) return -1;
+    if (b.MealProposalID === winnerProposal.MealProposalID) return 1;
+    return new Date(a.proposedAt).getTime() - new Date(b.proposedAt).getTime();
+  });
   const podiumTop3 = sortedProposals.slice(0, 3);
   const winnerImage = (winnerProposal.meal as { svgLink?: string | null }).svgLink || null;
   const totalVotes = sortedProposals.reduce((sum, p) => sum + p.voteCount, 0);
   const maxVotes = Math.max(...sortedProposals.map((p) => p.voteCount), 0);
   const tiedAtTopCount = sortedProposals.filter((p) => p.voteCount === maxVotes).length;
-  const wasRandomTieBreaker = tiedAtTopCount > 1;
+  const wasTieBreaker = tiedAtTopCount > 1;
+  const tieBreakerLabel = (() => {
+    if (!wasTieBreaker) return 'Winner';
+    switch (session.tieBreakerReason) {
+      case 'dietary_restrictions':
+        return `Winner · Tie-breaker: Dietary compatibility (${tiedAtTopCount} tied)`;
+      case 'group_preferences':
+        return `Winner · Tie-breaker: Group preferences (${tiedAtTopCount} tied)`;
+      case 'first_proposed':
+        return `Winner · Tie-breaker: First proposal (${tiedAtTopCount} tied)`;
+      default:
+        return `Winner · Tie-breaker: Dietary & preferences (${tiedAtTopCount} tied)`;
+    }
+  })();
 
   const totalCalories =
     winnerProposal.meal.mealFoods?.reduce(
@@ -129,7 +145,7 @@ export function VotingResultsModal({
                 </div>
                 <div>
                   <span className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
-                    {wasRandomTieBreaker ? `Winner · Random tie-breaker (${tiedAtTopCount} tied)` : 'Winner'}
+                    {tieBreakerLabel}
                   </span>
                   <h3 className="text-lg font-bold text-foreground">
                     {winnerProposal.meal.name}

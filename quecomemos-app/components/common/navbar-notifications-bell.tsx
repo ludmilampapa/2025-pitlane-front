@@ -2,7 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, CalendarDays, CheckCheck, RefreshCw, UserPlus, Vote } from 'lucide-react';
+import {
+  Apple,
+  Bell,
+  CalendarDays,
+  CheckCheck,
+  ChefHat,
+  Flame,
+  RefreshCw,
+  Trophy,
+  UserPlus,
+  Utensils,
+  Vote,
+} from 'lucide-react';
 import { useInboxNotifications, type InboxNotification } from '@/lib/hooks/useInboxNotifications';
 import { useUser } from '@/lib/contexts/UserContext';
 
@@ -74,6 +86,36 @@ export function NavbarNotificationsBell() {
             <UserPlus className="h-4 w-4" />
           </span>
         );
+      case 'badge_unlocked':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-yellow-500/15 text-yellow-600 dark:text-yellow-400">
+            <Trophy className="h-4 w-4" />
+          </span>
+        );
+      case 'challenge_created':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400">
+            <Flame className="h-4 w-4" />
+          </span>
+        );
+      case 'consumption_logged':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
+            <Utensils className="h-4 w-4" />
+          </span>
+        );
+      case 'meal_created':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400">
+            <ChefHat className="h-4 w-4" />
+          </span>
+        );
+      case 'food_created':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime-500/15 text-lime-600 dark:text-lime-400">
+            <Apple className="h-4 w-4" />
+          </span>
+        );
     }
   };
 
@@ -135,7 +177,7 @@ export function NavbarNotificationsBell() {
                 <Bell className="mx-auto h-8 w-8 text-muted-foreground/50" />
                 <p className="mt-2 text-sm font-medium text-foreground">You&apos;re all caught up</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Active group votes, weekly menu change proposals, and group invitations will appear here.
+                  Votes, menu proposals, group invitations, unlocked badges, new challenges, logged consumptions, and created meals or foods will appear here.
                 </p>
               </div>
             ) : (

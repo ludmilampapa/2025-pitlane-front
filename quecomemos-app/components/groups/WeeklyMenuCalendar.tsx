@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Coffee,
   Flame,
+  Lock,
   MessageSquare,
   Moon,
   Plus,
@@ -153,9 +154,15 @@ export function WeeklyMenuCalendar({
         }),
         dateKey,
         isToday: dateKey === todayYMD,
+        isPast: dateKey < todayYMD,
       };
     });
   }, [weekStart, todayYMD]);
+
+  const hasEditableDaysInWeek = useMemo(
+    () => weekDays.some((day) => !day.isPast),
+    [weekDays]
+  );
 
   const entryMap = useMemo(() => indexEntriesBySlot(entries), [entries]);
 
@@ -178,7 +185,7 @@ export function WeeklyMenuCalendar({
     day: (typeof weekDays)[number],
     momentMeta: (typeof CALENDAR_MOMENTS)[number]
   ) => {
-    if (mode !== 'manage') return;
+    if (mode !== 'manage' || day.isPast) return;
     const existing = entryMap.get(`${day.dateKey}_${momentMeta.key}`);
     if (!isAdmin && !existing) {
       toast.info('Slot not scheduled yet', {
@@ -217,7 +224,7 @@ export function WeeklyMenuCalendar({
     momentMeta: (typeof CALENDAR_MOMENTS)[number],
     meal: Meal
   ) => {
-    if (!isAdmin || mode !== 'manage') return;
+    if (!isAdmin || mode !== 'manage' || day.isPast) return;
     const cellKey = `${day.dateKey}_${momentMeta.key}`;
     setSavingCell(cellKey);
     try {
@@ -239,9 +246,11 @@ export function WeeklyMenuCalendar({
   const quickClearCell = async (
     e: React.MouseEvent,
     entry: WeeklyMenuEntry,
-    cellKey: string
+    cellKey: string,
+    isPastDay: boolean
   ) => {
     e.stopPropagation();
+    if (isPastDay) return;
     setSavingCell(cellKey);
     try {
       await GroupChallengesService.deleteMenuEntry(entry.MenuEntryID);
@@ -261,7 +270,7 @@ export function WeeklyMenuCalendar({
 
   const handleSaveSlot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSlot) return;
+    if (!selectedSlot || selectedSlot.dateKey < todayYMD) return;
 
     if (!slotMealId) {
       toast.error('Select a meal from the catalog.');
@@ -436,8 +445,8 @@ export function WeeklyMenuCalendar({
             <p className="mt-1 text-xs text-muted-foreground">
               {mode === 'manage'
                 ? isAdmin
-                  ? 'Click any Breakfast, Lunch, or Dinner cell below to assign, edit, or moderate dishes.'
-                  : 'Click any scheduled dish to inspect calories, log it, or propose an alternative.'
+                  ? 'Click any Breakfast, Lunch, or Dinner cell from today onward to assign, edit, or moderate dishes. Past days are read-only.'
+                  : 'Click any scheduled dish from today onward to inspect calories, log it, or propose an alternative. Past days are read-only.'
                 : 'Overview of Breakfast, Lunch, and Dinner for this week.'}
             </p>
           </div>
@@ -491,8 +500,17 @@ export function WeeklyMenuCalendar({
         </CardHeader>
 
         <CardContent className="p-0">
+          {mode === 'manage' && !hasEditableDaysInWeek && (
+            <div className="flex items-center gap-2 border-b border-border bg-muted/35 px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Past week (read-only). Editing and proposals are enabled from today onward.
+              </span>
+            </div>
+          )}
+
           {/* Interactive Visual Meal Palette for Drag & Drop / 1-Click Placement */}
-          {mode === 'manage' && isAdmin && meals.length > 0 && (
+          {mode === 'manage' && isAdmin && hasEditableDaysInWeek && meals.length > 0 && (
             <div className="border-b border-border bg-muted/20 px-4 py-3.5 sm:px-5">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
@@ -599,7 +617,11 @@ export function WeeklyMenuCalendar({
                     <div
                       key={day.dateKey}
                       className={`border-l border-border/70 px-2.5 py-2.5 text-center ${
-                        day.isToday ? 'bg-secondary/10' : ''
+                        day.isToday
+                          ? 'bg-secondary/10'
+                          : day.isPast
+                            ? 'bg-muted/45 opacity-60'
+                            : ''
                       }`}
                     >
                       <div className="flex items-center justify-center gap-1">
@@ -612,6 +634,9 @@ export function WeeklyMenuCalendar({
                         </span>
                         {day.isToday && (
                           <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+                        )}
+                        {day.isPast && (
+                          <Lock className="h-2.5 w-2.5 text-muted-foreground/80" aria-label="Past day" />
                         )}
                       </div>
                       <p
@@ -660,23 +685,32 @@ export function WeeklyMenuCalendar({
                         const kcal = getEntryCalories(entry);
                         const pendingCount =
                           entry?.proposals?.filter((p) => p.status === 'pending').length || 0;
+                        const isPastDay = day.isPast;
+                        const canEditCell = mode === 'manage' && isAdmin && !isPastDay;
                         const isInteractive =
-                          mode === 'manage' && (isAdmin || Boolean(entry));
-                        const isDragOver = dragOverCell === cellKey;
+                          mode === 'manage' && !isPastDay && (isAdmin || Boolean(entry));
+                        const isDragOver = !isPastDay && dragOverCell === cellKey;
                         const isCellSaving = savingCell === cellKey;
 
                         return (
                           <div
                             key={cellKey}
+                            aria-disabled={mode === 'manage' && isPastDay ? true : undefined}
+                            title={
+                              mode === 'manage' && isPastDay
+                                ? 'Past days are locked and cannot be modified'
+                                : undefined
+                            }
                             onClick={() => {
-                              if (mode === 'manage' && isAdmin && armedMeal) {
+                              if (isPastDay) return;
+                              if (canEditCell && armedMeal) {
                                 void quickAssignMeal(day, momentMeta, armedMeal);
                               } else {
                                 openSlotModal(day, momentMeta);
                               }
                             }}
                             onDragOver={(e) => {
-                              if (mode === 'manage' && isAdmin && draggedMeal) {
+                              if (canEditCell && draggedMeal) {
                                 e.preventDefault();
                                 if (dragOverCell !== cellKey) setDragOverCell(cellKey);
                               }
@@ -687,7 +721,7 @@ export function WeeklyMenuCalendar({
                             onDrop={(e) => {
                               e.preventDefault();
                               setDragOverCell(null);
-                              if (mode === 'manage' && isAdmin && draggedMeal) {
+                              if (canEditCell && draggedMeal) {
                                 const mealToDrop = draggedMeal;
                                 setDraggedMeal(null);
                                 void quickAssignMeal(day, momentMeta, mealToDrop);
@@ -698,7 +732,7 @@ export function WeeklyMenuCalendar({
                             onKeyDown={(e) => {
                               if (isInteractive && (e.key === 'Enter' || e.key === ' ')) {
                                 e.preventDefault();
-                                if (mode === 'manage' && isAdmin && armedMeal) {
+                                if (canEditCell && armedMeal) {
                                   void quickAssignMeal(day, momentMeta, armedMeal);
                                 } else {
                                   openSlotModal(day, momentMeta);
@@ -706,13 +740,15 @@ export function WeeklyMenuCalendar({
                               }
                             }}
                             className={`group relative flex min-h-[102px] flex-col justify-between border-l border-border/70 p-2.5 transition-all ${
-                              isDragOver
-                                ? 'bg-primary/15 ring-2 ring-inset ring-primary'
-                                : day.isToday
-                                  ? 'bg-secondary/[0.04]'
-                                  : 'bg-card'
+                              isPastDay
+                                ? 'cursor-not-allowed bg-muted/35 opacity-60'
+                                : isDragOver
+                                  ? 'bg-primary/15 ring-2 ring-inset ring-primary'
+                                  : day.isToday
+                                    ? 'bg-secondary/[0.04]'
+                                    : 'bg-card'
                             } ${
-                              armedMeal && mode === 'manage' && isAdmin
+                              armedMeal && canEditCell
                                 ? 'cursor-crosshair hover:bg-primary/10 hover:ring-1 hover:ring-inset hover:ring-primary/50'
                                 : isInteractive
                                   ? 'cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
@@ -726,11 +762,11 @@ export function WeeklyMenuCalendar({
                                     <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
                                       {dishName}
                                     </p>
-                                    {mode === 'manage' && isAdmin && entry && (
+                                    {canEditCell && entry && (
                                       <button
                                         type="button"
                                         disabled={isCellSaving}
-                                        onClick={(e) => void quickClearCell(e, entry, cellKey)}
+                                        onClick={(e) => void quickClearCell(e, entry, cellKey, isPastDay)}
                                         title="Remove from slot"
                                         aria-label="Remove from slot"
                                         className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/15 hover:text-destructive disabled:opacity-40 group-hover:opacity-100"
@@ -753,7 +789,7 @@ export function WeeklyMenuCalendar({
                                     </span>
                                   )}
 
-                                  {pendingCount > 0 && (
+                                  {pendingCount > 0 && !isPastDay && (
                                     <span
                                       title={`${pendingCount} pending proposal(s)`}
                                       className="inline-flex items-center gap-0.5 rounded-md bg-secondary/15 px-1.5 py-0.5 text-[10px] font-bold text-secondary"
@@ -766,7 +802,7 @@ export function WeeklyMenuCalendar({
                               </>
                             ) : (
                               <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/60 bg-muted/15 p-2 text-center">
-                                {mode === 'manage' && isAdmin ? (
+                                {canEditCell ? (
                                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-primary">
                                     <Plus className="h-3 w-3" />
                                     Add

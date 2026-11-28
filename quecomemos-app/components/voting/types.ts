@@ -17,6 +17,8 @@ export interface VotingSession {
   completedAt?: string;
   winnerMealId?: number;
   totalVotes: number;
+  tieBreakerUsed?: boolean;
+  tieBreakerReason?: 'dietary_restrictions' | 'group_preferences' | 'first_proposed' | null;
   group: Pick<Group, 'GroupID' | 'name' | 'description' | 'createdBy'> & {
     members: Array<{
       profile: {

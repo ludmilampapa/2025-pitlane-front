@@ -4,7 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '@/lib/config/api';
 import { useUser } from '@/lib/contexts/UserContext';
 
-export type InboxNotificationType = 'voting' | 'menu_proposal' | 'group_invitation';
+export type InboxNotificationType =
+  | 'voting'
+  | 'menu_proposal'
+  | 'group_invitation'
+  | 'badge_unlocked'
+  | 'challenge_created'
+  | 'consumption_logged'
+  | 'meal_created'
+  | 'food_created';
 
 export interface InboxNotification {
   id: string;
@@ -25,11 +33,23 @@ interface NotificationsResponse {
     voting: number;
     menuProposals: number;
     invitations: number;
+    badges?: number;
+    challenges?: number;
+    consumptions?: number;
+    meals?: number;
+    foods?: number;
   };
 }
 
 const READ_STORAGE_KEY = 'qc_read_notifications_v1';
 const READ_EVENT = 'qc-notifications-read-updated';
+export const REFRESH_NOTIFICATIONS_EVENT = 'qc-notifications-refresh';
+
+export function triggerInboxNotificationsRefresh(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(REFRESH_NOTIFICATIONS_EVENT));
+  }
+}
 
 function loadReadIds(): Set<string> {
   if (typeof window === 'undefined') return new Set();
@@ -71,7 +91,7 @@ export function useInboxNotifications() {
 
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/notifications`);
+      const res = await fetch(`${API_BASE_URL}/notifications`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as NotificationsResponse;
       setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
@@ -93,16 +113,23 @@ export function useInboxNotifications() {
     const handleFocus = () => {
       void fetchNotifications();
     };
+    const handleRefresh = () => {
+      void fetchNotifications();
+    };
     const handleReadSync = () => {
       setReadIds(loadReadIds());
     };
 
     window.addEventListener('focus', handleFocus);
+    window.addEventListener(REFRESH_NOTIFICATIONS_EVENT, handleRefresh);
+    window.addEventListener('qc:check-badges', handleRefresh);
     window.addEventListener(READ_EVENT, handleReadSync);
 
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener(REFRESH_NOTIFICATIONS_EVENT, handleRefresh);
+      window.removeEventListener('qc:check-badges', handleRefresh);
       window.removeEventListener(READ_EVENT, handleReadSync);
     };
   }, [fetchNotifications, profileId]);
