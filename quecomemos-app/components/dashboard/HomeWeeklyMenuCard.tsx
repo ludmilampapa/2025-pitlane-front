@@ -52,6 +52,17 @@ export function HomeWeeklyMenuCard({
   }, [groups, selectedGroupId]);
 
   const activeGroupId = selectedGroupId ?? groups[0]?.GroupID ?? null;
+  const activeGroup = useMemo(
+    () => groups.find((g) => g.GroupID === activeGroupId) ?? null,
+    [groups, activeGroupId]
+  );
+  const isGroupAdmin = useMemo(() => {
+    if (!activeGroup || !profileId) return false;
+    return (
+      activeGroup.createdBy === profileId ||
+      activeGroup.members?.some((m) => m.profile.id === profileId && m.role === 'admin')
+    );
+  }, [activeGroup, profileId]);
   const menu = useWeeklyMenu(
     activeGroupId ? String(activeGroupId) : '',
     activeGroupId ? profileId : undefined
@@ -142,7 +153,7 @@ export function HomeWeeklyMenuCard({
               </div>
               <Button asChild size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs">
                 <Link href={`/protected/groups/${activeGroupId}/menu`}>
-                  Open planner
+                  {isGroupAdmin ? 'Open planner' : 'View menu'}
                   <ArrowRight className="ml-1 h-3.5 w-3.5" />
                 </Link>
               </Button>
@@ -292,7 +303,7 @@ export function HomeWeeklyMenuCard({
                             <Flame className="h-3 w-3" />
                             {kcal} kcal
                           </span>
-                        ) : !dishName && activeGroupId ? (
+                        ) : !dishName && activeGroupId && isGroupAdmin ? (
                           isSelectedDayPast ? (
                             <span
                               aria-disabled="true"

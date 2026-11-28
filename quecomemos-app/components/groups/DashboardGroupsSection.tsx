@@ -12,9 +12,11 @@ export interface DashboardGroup {
   GroupID: number;
   name: string;
   description?: string;
+  createdBy?: string;
   createdAt: string;
   updatedAt: string;
   members: Array<{
+    role?: string;
     profile: {
       id: string;
       username: string;

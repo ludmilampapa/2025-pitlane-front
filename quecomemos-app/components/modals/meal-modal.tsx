@@ -42,17 +42,15 @@ interface MealModalProps {
 
 export function MealModal({ meal, isOpen, onClose, onEdit }: MealModalProps) {
   const { userData } = useUser();
-  const [isOwner, setIsOwner] = useState(false);
   const [expandedPrefs, setExpandedPrefs] = useState<Record<number, boolean>>({});
   const [expandedRestrs, setExpandedRestrs] = useState<Record<number, boolean>>({});
   const { isKorvenInspiredMeal, isKorvenInspiredFood } = useKorvenCheck();
 
-  // Check if current user is the owner of the meal
-  useEffect(() => {
-    if (meal && userData?.profile) {
-      setIsOwner(meal.profileId === userData.profile.id);
-    }
-  }, [meal, userData]);
+  const canEdit = Boolean(
+    meal &&
+      userData?.profile &&
+      (meal.profileId === userData.profile.id || userData.profile.role === 'admin')
+  );
 
   // Close modal with ESC
   useEffect(() => {
@@ -96,8 +94,8 @@ export function MealModal({ meal, isOpen, onClose, onEdit }: MealModalProps) {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-foreground">Meal Details</h2>
             <div className="flex items-center gap-2">
-              {/* Edit button for owner */}
-              {isOwner && onEdit && (
+              {/* Edit button for owner or admin */}
+              {canEdit && onEdit && (
                 <button
                   onClick={() => onEdit(meal)}
                   className="p-2 hover:bg-accent rounded-full transition-colors text-primary hover:text-foreground"

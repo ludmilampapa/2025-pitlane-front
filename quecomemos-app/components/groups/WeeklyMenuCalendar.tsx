@@ -36,6 +36,7 @@ import {
   indexEntriesBySlot,
 } from '@/lib/utils/weeklyMenu';
 import { GroupChallengesService } from '@/lib/services/GroupChallengesService';
+import { useCalorieProgressContext } from '@/lib/contexts/CalorieProgressContext';
 import { Leaf } from 'lucide-react';
 import type { RestrictionItem } from '@/lib/utils/dietaryCompatibility';
 import type { MenuProposal, WeeklyMenuEntry } from '@/lib/types/groupChallenges';
@@ -117,6 +118,7 @@ export function WeeklyMenuCalendar({
   mode = 'manage',
   onOpenManagePage,
 }: WeeklyMenuCalendarProps) {
+  const { triggerRefresh: triggerCalorieRefresh } = useCalorieProgressContext();
   const todayYMD = useMemo(() => formatLocalYMD(new Date()), []);
   const currentMondayYMD = useMemo(() => getMondayYMD(new Date()), []);
 
@@ -304,7 +306,7 @@ export function WeeklyMenuCalendar({
   };
 
   const handleClearSlot = async () => {
-    if (!activeEntry) return;
+    if (!activeEntry || (selectedSlot && selectedSlot.dateKey < todayYMD)) return;
     setSaving(true);
     try {
       const response = await fetch(`${API_BASE_URL}/menu/${activeEntry.MenuEntryID}`, {
@@ -325,7 +327,7 @@ export function WeeklyMenuCalendar({
   };
 
   const handleSendProposal = async () => {
-    if (!activeEntry) return;
+    if (!activeEntry || (selectedSlot && selectedSlot.dateKey < todayYMD)) return;
     if (!proposedMealId) {
       toast.error('Choose an alternative meal from the catalog.');
       return;
@@ -365,6 +367,7 @@ export function WeeklyMenuCalendar({
     proposalId: number,
     status: 'accepted' | 'rejected'
   ) => {
+    if (selectedSlot && selectedSlot.dateKey < todayYMD) return;
     setSaving(true);
     try {
       const response = await fetch(`${API_BASE_URL}/menu-proposals/${proposalId}/respond`, {
@@ -386,6 +389,10 @@ export function WeeklyMenuCalendar({
   };
 
   const handleLogConsumption = async () => {
+    if (!selectedSlot || selectedSlot.dateKey !== todayYMD) {
+      toast.info('Meals from the weekly menu can only be logged on their scheduled day.');
+      return;
+    }
     if (!activeEntry?.mealId) {
       toast.info('Only catalog dishes with nutritional data can be logged directly.');
       return;
@@ -407,6 +414,7 @@ export function WeeklyMenuCalendar({
         throw new Error(data.error || 'Could not log consumption');
       }
       toast.success('Meal logged to your history!');
+      triggerCalorieRefresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not log consumption');
     } finally {
@@ -416,11 +424,12 @@ export function WeeklyMenuCalendar({
 
   const pendingTotal = useMemo(
     () =>
-      entries.reduce(
-        (sum, e) => sum + (e.proposals || []).filter((p) => p.status === 'pending').length,
-        0
-      ),
-    [entries]
+      entries.reduce((sum, e) => {
+        const entryYMD = (e.date || '').slice(0, 10);
+        if (entryYMD && entryYMD < todayYMD) return sum;
+        return sum + (e.proposals || []).filter((p) => p.status === 'pending').length;
+      }, 0),
+    [entries, todayYMD]
   );
 
   return (
@@ -906,7 +915,7 @@ export function WeeklyMenuCalendar({
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {activeEntry.mealId && (
+                      {activeEntry.mealId && selectedSlot.dateKey === todayYMD && (
                         <Button
                           type="button"
                           size="sm"
