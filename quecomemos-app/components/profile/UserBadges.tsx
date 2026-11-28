@@ -70,15 +70,17 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
   const getBadgeColor = (badgeType: string) => {
     switch (badgeType) {
       case 'group_creation':
-        return 'bg-blue-500/10 text-blue-700 border-blue-300';
+        return 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/40';
       case 'voting_participation':
-        return 'bg-green-500/10 text-green-700 border-green-300';
+        return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/40';
       case 'voting_winner':
-        return 'bg-yellow-500/10 text-yellow-700 border-yellow-300';
+        return 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/40';
       case 'meal_creation':
-        return 'bg-orange-500/10 text-orange-700 border-orange-300';
+        return 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/40';
+      case 'challenge_completed':
+        return 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/40';
       default:
-        return 'bg-gray-500/10 text-gray-700 border-gray-300';
+        return 'bg-muted/50 text-foreground border-border';
     }
   };
 
@@ -128,47 +130,47 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {badges.map((badge) => (
             <div
               key={badge.BadgeID}
-              className={`p-4 rounded-lg border-2 ${getBadgeColor(badge.badgeType)}`}
+              className={`overflow-hidden rounded-xl border-2 p-4 ${getBadgeColor(badge.badgeType)}`}
             >
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 flex-shrink-0">
+                <div className="h-9 w-9 flex-shrink-0">
                   {badge.iconUrl && badge.iconUrl.trim() !== '' && !failedImages[badge.BadgeID] ? (
                     <Image
                       src={badge.iconUrl}
                       alt={badge.name}
-                      width={32}
-                      height={32}
+                      width={36}
+                      height={36}
                       unoptimized
-                      className="w-full h-full rounded-full border border-border bg-card p-0.5 object-contain"
+                      className="h-full w-full rounded-full border border-border bg-card p-0.5 object-contain"
                       onError={() => setFailedImages((prev) => ({ ...prev, [badge.BadgeID]: true }))}
                     />
                   ) : (
-                    <div className="text-2xl flex items-center justify-center">
+                    <div className="flex h-full w-full items-center justify-center text-2xl">
                       {getDefaultBadgeEmoji(badge.badgeType)}
                     </div>
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-sm mb-1 truncate">
+                <div className="min-w-0 flex-1">
+                  <h3 className="mb-1 truncate text-sm font-semibold">
                     {badge.name}
                   </h3>
-                  <p className="text-xs opacity-80 mb-2 line-clamp-2">
+                  <p className="mb-3 line-clamp-2 text-xs opacity-85">
                     {badge.description}
                   </p>
-                  <div className="flex items-center justify-between">
-                    <Badge variant="outline" className="text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="outline" className="whitespace-nowrap text-xs">
                       {formatBadgeType(badge.badgeType)}
                     </Badge>
-                    <div className="flex items-center gap-1 text-xs opacity-60">
-                      <Calendar className="w-3 h-3" />
+                    <div className="flex items-center gap-1 whitespace-nowrap text-xs opacity-75">
+                      <Calendar className="h-3 w-3 shrink-0" />
                       {new Date(badge.earnedAt).toLocaleDateString('en-US', {
-                      timeZone: 'America/Argentina/Buenos_Aires',
+                        timeZone: 'America/Argentina/Buenos_Aires',
                         day: 'numeric',
-                        month: 'short'
+                        month: 'short',
                       })}
                     </div>
                   </div>
@@ -180,24 +182,24 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
           {Array.from({ length: lockedCount }).map((_, idx) => (
             <div
               key={`locked-badge-${idx}`}
-              className="rounded-lg border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground opacity-80 select-none"
+              className="overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground opacity-80 select-none"
             >
               <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="mb-1 truncate text-sm font-semibold text-foreground/70">
+                  <h3 className="mb-1 truncate text-sm font-semibold text-foreground/75">
                     ??? · Secret Badge
                   </h3>
-                  <p className="mb-2 line-clamp-2 text-xs text-muted-foreground">
+                  <p className="mb-3 line-clamp-2 text-xs text-muted-foreground">
                     Keep playing, voting, and completing challenges to discover this badge.
                   </p>
-                  <div className="flex items-center justify-between">
-                    <Badge variant="outline" className="text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="outline" className="whitespace-nowrap text-xs text-muted-foreground">
                       Locked
                     </Badge>
-                    <span className="text-xs opacity-60">Undiscovered</span>
+                    <span className="whitespace-nowrap text-xs opacity-65">Undiscovered</span>
                   </div>
                 </div>
               </div>
