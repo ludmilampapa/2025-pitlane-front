@@ -90,6 +90,7 @@ export function FoodModal({ food, isOpen, onClose }: FoodModalProps) {
                   alt={food.name} 
                   width={48}
                   height={48}
+                  unoptimized
                   className="w-12 h-12 object-contain" 
                 />
               ) : (

@@ -45,6 +45,56 @@ const READ_STORAGE_KEY = 'qc_read_notifications_v1';
 const READ_EVENT = 'qc-notifications-read-updated';
 export const REFRESH_NOTIFICATIONS_EVENT = 'qc-notifications-refresh';
 
+const DEDUP_WINDOW_MS = 2500;
+let inflightRequest: { profileId: string; promise: Promise<InboxNotification[] | null> } | null = null;
+let cachedResult: { profileId: string; data: InboxNotification[]; fetchedAt: number } | null = null;
+const notificationListeners = new Set<(items: InboxNotification[]) => void>();
+
+function notifyListeners(items: InboxNotification[]) {
+  notificationListeners.forEach((listener) => listener(items));
+}
+
+async function fetchNotificationsShared(
+  profileId: string,
+  force = false,
+): Promise<InboxNotification[] | null> {
+  const now = Date.now();
+  if (
+    !force &&
+    cachedResult &&
+    cachedResult.profileId === profileId &&
+    now - cachedResult.fetchedAt < DEDUP_WINDOW_MS
+  ) {
+    return cachedResult.data;
+  }
+
+  if (inflightRequest && inflightRequest.profileId === profileId) {
+    return inflightRequest.promise;
+  }
+
+  const promise = (async (): Promise<InboxNotification[] | null> => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/notifications`, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = (await res.json()) as NotificationsResponse;
+      const list = Array.isArray(data.notifications) ? data.notifications : [];
+      cachedResult = { profileId, data: list, fetchedAt: Date.now() };
+      notifyListeners(list);
+      return list;
+    } catch {
+      return null;
+    }
+  })();
+
+  inflightRequest = { profileId, promise };
+  promise.finally(() => {
+    if (inflightRequest?.promise === promise) {
+      inflightRequest = null;
+    }
+  });
+  return promise;
+}
+
 export function triggerInboxNotificationsRefresh(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(REFRESH_NOTIFICATIONS_EVENT));
@@ -79,11 +129,13 @@ export function useInboxNotifications() {
   const { userData } = useUser();
   const profileId = userData?.profile?.id;
 
-  const [notifications, setNotifications] = useState<InboxNotification[]>([]);
+  const [notifications, setNotifications] = useState<InboxNotification[]>(() =>
+    profileId && cachedResult && cachedResult.profileId === profileId ? cachedResult.data : []
+  );
   const [loading, setLoading] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(() => loadReadIds());
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async (force = false) => {
     if (!profileId) {
       setNotifications([]);
       return;
@@ -91,30 +143,37 @@ export function useInboxNotifications() {
 
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/notifications`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as NotificationsResponse;
-      setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
-    } catch {
-      // Fail quietly so polling never spams the user
+      const list = await fetchNotificationsShared(profileId, force);
+      if (list) {
+        setNotifications(list);
+      }
     } finally {
       setLoading(false);
     }
   }, [profileId]);
 
   useEffect(() => {
-    void fetchNotifications();
-    if (!profileId) return;
+    if (!profileId) {
+      setNotifications([]);
+      return;
+    }
+
+    const listener = (items: InboxNotification[]) => {
+      setNotifications(items);
+    };
+    notificationListeners.add(listener);
+
+    void fetchNotifications(false);
 
     const interval = window.setInterval(() => {
-      void fetchNotifications();
+      void fetchNotifications(false);
     }, 20000);
 
     const handleFocus = () => {
-      void fetchNotifications();
+      void fetchNotifications(false);
     };
     const handleRefresh = () => {
-      void fetchNotifications();
+      void fetchNotifications(true);
     };
     const handleReadSync = () => {
       setReadIds(loadReadIds());
@@ -126,6 +185,7 @@ export function useInboxNotifications() {
     window.addEventListener(READ_EVENT, handleReadSync);
 
     return () => {
+      notificationListeners.delete(listener);
       window.clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener(REFRESH_NOTIFICATIONS_EVENT, handleRefresh);
@@ -158,12 +218,16 @@ export function useInboxNotifications() {
     [notifications, readIds],
   );
 
+  const refresh = useCallback(() => {
+    void fetchNotifications(true);
+  }, [fetchNotifications]);
+
   return {
     notifications,
     loading,
     readIds,
     unreadCount,
-    refresh: fetchNotifications,
+    refresh,
     markAsRead,
     markAllAsRead,
   };

@@ -83,6 +83,7 @@ export function FoodCard({
                 alt={food.name} 
                 width={60}
                 height={60}
+                unoptimized
                 className="object-contain transition-transform duration-300 group-hover:scale-105" 
               />
             ) : (
@@ -191,6 +192,7 @@ export function FoodCard({
                 alt={food.name} 
                 width={80}
                 height={80}
+                unoptimized
                 className="object-contain transition-transform duration-300 group-hover:scale-105" 
               />
             ) : (
@@ -324,6 +326,7 @@ export function FoodCard({
                 alt={food.name} 
                 width={80}
                 height={80}
+                unoptimized
                 className="object-contain transition-transform duration-300 group-hover:scale-105" 
               />
             ) : (

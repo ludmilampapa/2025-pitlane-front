@@ -26,6 +26,7 @@ export function FoodIcon({ food, size = 'md', className = "" }: FoodIconProps) {
           alt={food.name} 
           width={sizeConfig.image}
           height={sizeConfig.image}
+          unoptimized
           className={`${sizeConfig.icon} object-contain`} 
         />
       ) : (

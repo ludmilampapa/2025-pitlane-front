@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  Clock,
   Flame,
   HeartHandshake,
   MessageSquare,
@@ -59,6 +60,12 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
         c.startDate.slice(0, 10) <= todayYmd &&
         c.endDate.slice(0, 10) >= todayYmd
     );
+  }, [challenges, todayYmd]);
+
+  const upcomingChallenges = useMemo(() => {
+    return challenges
+      .filter((c) => c.isActive && c.startDate.slice(0, 10) > todayYmd)
+      .sort((a, b) => a.startDate.slice(0, 10).localeCompare(b.startDate.slice(0, 10)));
   }, [challenges, todayYmd]);
 
   const selectedChallenge = useMemo(() => {
@@ -275,16 +282,14 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
                     key={c.ChallengeID}
                     type="button"
                     onClick={() => setSelectedChallengeId(c.ChallengeID)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                      isSelected
-                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                        : 'border-border bg-background text-foreground hover:bg-muted'
-                    }`}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${isSelected
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-background text-foreground hover:bg-muted'
+                      }`}
                   >
                     <span
-                      className={`h-2 w-2 rounded-full ${
-                        isSelected ? 'bg-primary-foreground' : 'bg-emerald-500'
-                      }`}
+                      className={`h-2 w-2 rounded-full ${isSelected ? 'bg-primary-foreground' : 'bg-emerald-500'
+                        }`}
                     />
                     <span>{c.name}</span>
                     <span className="opacity-75">· {c.targetPercentage ?? 100}%</span>
@@ -374,11 +379,43 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
                 <ChallengeRanking ranking={ranking} currentProfileId={profileId} />
               </div>
             </div>
+          ) : upcomingChallenges.length > 0 ? (
+            <div className="flex flex-col gap-4 rounded-xl border border-sky-500/30 bg-sky-500/10 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                    <Clock className="h-3 w-3" />
+                    Upcoming Challenge
+                  </span>
+                  <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    Goal: {upcomingChallenges[0].targetPercentage ?? 100}%
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-foreground">
+                  {upcomingChallenges[0].name}
+                </h3>
+                <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  Starts on {formatYMDDisplay(upcomingChallenges[0].startDate.slice(0, 10))} –{' '}
+                  {formatYMDDisplay(upcomingChallenges[0].endDate.slice(0, 10))}
+                  {upcomingChallenges.length > 1 && ` (+${upcomingChallenges.length - 1} more upcoming)`}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => router.push(`/protected/groups/${groupId}/challenges`)}
+                className="shrink-0 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Trophy className="mr-1.5 h-4 w-4" />
+                Open Challenges
+              </Button>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <Target className="h-9 w-9 text-muted-foreground/70" />
               <h3 className="mt-3 text-sm font-semibold text-foreground">
-                No active challenges right now
+                No active or upcoming challenges
               </h3>
               <p className="mt-1 max-w-sm text-xs text-muted-foreground">
                 {challenges.length > 0

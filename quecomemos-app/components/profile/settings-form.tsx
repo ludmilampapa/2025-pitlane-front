@@ -34,20 +34,20 @@ interface SettingsFormProps {
 export function SettingsForm({ initialProfile }: SettingsFormProps) {
   const { updateProfile: updateUserProfile } = useUser();
   const { showSuccess, showError } = useGlobalNotification();
-  const { badges, stats, loading: badgesLoading } = useUserBadges(initialProfile?.id);
+  const { badges, lockedBadges, stats, loading: badgesLoading } = useUserBadges(initialProfile?.id);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
   const [isPasswordBreached, setIsPasswordBreached] = useState(false);
-  
+
   // Collapsible sections state (only preferences is collapsible, starts collapsed)
   const router = useRouter();
   const [preferencesCollapsed, setPreferencesCollapsed] = useState(true);
   const [badgeModalOpen, setBadgeModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-  
+
   const supabase = createClient();
 
   // Toggle function for preferences section
@@ -123,7 +123,7 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
       if (!response.ok) {
         throw new Error('Failed to update profile');
       }
-      
+
 
       // Actualizar email en Supabase si cambió
       if (profileData.email && profileData.email !== authEmail) {
@@ -134,15 +134,15 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
         if (emailError) {
           throw new Error('Failed to update email: ' + emailError.message);
         }
-        
+
         // Update local auth email state after successful update
         setAuthEmail(profileData.email);
       }
 
       // Actualizar el perfil localmente en el contexto (sin refetch)
-      updateUserProfile({ 
+      updateUserProfile({
         username: profileData.username.trim(),
-        email: profileData.email 
+        email: profileData.email
       });
 
       showSuccess(
@@ -177,7 +177,7 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
     // Check if password is breached
     if (isPasswordBreached) {
       showError(
-        'Security Warning', 
+        'Security Warning',
         'Cannot use a password that has been found in data breaches. Please choose a different password.'
       );
       return;
@@ -223,13 +223,13 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
         newPassword: '',
         confirmPassword: '',
       });
-      
+
       showSuccess(
         'Password Updated!',
         'Your password has been successfully updated. Please use your new password for future logins.',
         <Lock className="w-8 h-8" />
       );
-      
+
     } catch (error) {
       showError(
         'Update Failed',
@@ -291,9 +291,8 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
             Configure your food preferences and dietary requirements first.
           </CardDescription>
         </CardHeader>
-        <div className={`transition-all duration-300 ease-in-out overflow-hidden ${
-          preferencesCollapsed ? 'max-h-0 opacity-0' : 'max-h-[1000px] opacity-100'
-        }`}>
+        <div className={`transition-all duration-300 ease-in-out overflow-hidden ${preferencesCollapsed ? 'max-h-0 opacity-0' : 'max-h-[1000px] opacity-100'
+          }`}>
           <CardContent>
             <AddUserDataForm />
           </CardContent>
@@ -467,8 +466,8 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <PrimaryBadgeDisplay 
-                profileId={initialProfile.id} 
+              <PrimaryBadgeDisplay
+                profileId={initialProfile.id}
                 size="md"
               />
               <Button
@@ -485,7 +484,12 @@ export function SettingsForm({ initialProfile }: SettingsFormProps) {
           {/* All User Badges */}
           <div>
             <h4 className="font-medium mb-3">Your Achievement History</h4>
-            <UserBadges badges={badges} totalBadges={stats?.totalBadges} loading={badgesLoading} />
+            <UserBadges
+              badges={badges}
+              lockedBadges={lockedBadges}
+              totalBadges={stats?.totalBadges}
+              loading={badgesLoading}
+            />
           </div>
         </CardContent>
       </Card>

@@ -97,7 +97,7 @@ export function AdminSection() {
 
       {/* MODAL: Editar comida - Using EditForm with Korven integration */}
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-        <DialogContent className="sm:max-w-[600px] border-border bg-card text-foreground">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px] border-border bg-card text-foreground">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold text-foreground">
               Edit Food

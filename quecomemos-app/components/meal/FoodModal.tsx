@@ -92,7 +92,7 @@ export default function FoodModal(props: Props) {
   // Fetch Korven products
   useEffect(() => {
     if (!open || mode !== 'create') return;
-    
+
     const fetchKorvenProducts = async () => {
       setIsLoadingKorven(true);
       try {
@@ -239,12 +239,12 @@ export default function FoodModal(props: Props) {
   // Handle search keyboard navigation
   const onKeyDownSearch = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdown && e.key !== "Enter") return;
-    
+
     if (e.key === "ArrowDown") {
-      e.preventDefault(); 
+      e.preventDefault();
       setActiveIndex(i => Math.min(i + 1, results.length - 1));
     } else if (e.key === "ArrowUp") {
-      e.preventDefault(); 
+      e.preventDefault();
       setActiveIndex(i => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       if (showDropdown && activeIndex >= 0 && results[activeIndex]) {
@@ -265,7 +265,7 @@ export default function FoodModal(props: Props) {
   const liveKcal = useMemo(() => {
     const base = selected ? kcalSelected : (typeof kcalPerUnit === "number" ? kcalPerUnit : undefined);
     const quantityNum = typeof quantity === "number" ? quantity : (quantity === "" ? 0 : Number(quantity));
-    
+
     if (!base || quantityNum <= 0 || isNaN(quantityNum) || isNaN(base)) return undefined;
     return Math.round(base * quantityNum);
   }, [selected, kcalSelected, kcalPerUnit, quantity]);
@@ -274,7 +274,7 @@ export default function FoodModal(props: Props) {
   const handleConfirm = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    
+
     try {
       if (mode === 'edit' && editingItem) {
         // Edit mode: only allow quantity changes
@@ -282,89 +282,89 @@ export default function FoodModal(props: Props) {
           showError("Invalid Quantity", "Please enter a valid quantity.");
           return;
         }
-        
+
         const originalKcalPerUnit = editingItem.kcalPerUnit || (editingItem.kCal / editingItem.quantity);
-        onConfirm({ 
+        onConfirm({
           ...editingItem,
           quantity: quantity,
           kCal: Math.round(originalKcalPerUnit * quantity),
           kcalPerUnit: originalKcalPerUnit
         });
-        onClose(); 
+        onClose();
         return;
       }
-      
+
       if (mode === 'search') {
         // Search mode: must have a selected food
         if (!selected) {
           showError("No Food Selected", "Please select a food from the search results.");
           return;
         }
-        
+
         if (!quantity || typeof quantity !== "number" || quantity <= 0) {
           showError("Invalid Quantity", "Please enter a valid quantity.");
           return;
         }
-        
+
         const k = kcalSelected;
-        if (typeof k !== "number") { 
+        if (typeof k !== "number") {
           showError("Calorie Information Missing", "Calorie information per unit was not found for this food.");
           return;
         }
-        
-        onConfirm({ 
+
+        onConfirm({
           id: typeof selected.id === 'string' ? parseInt(selected.id) : selected.id,
-          name: selected.name, 
-          quantity: quantity, 
+          name: selected.name,
+          quantity: quantity,
           kCal: Math.round(k * quantity),
           kcalPerUnit: k,
           svgLink: selected.svgLink || selected.icon || "",
-          preferences: Array.isArray(selected.preferences) ? 
+          preferences: Array.isArray(selected.preferences) ?
             selected.preferences.map(p => typeof p === 'object' && p && 'id' in p ? p.id : p) : [],
-          dietaryRestrictions: Array.isArray(selected.dietaryRestrictions) ? 
+          dietaryRestrictions: Array.isArray(selected.dietaryRestrictions) ?
             selected.dietaryRestrictions.map(r => typeof r === 'object' && r && 'id' in r ? r.id : r) : [],
-          hasNoRestrictions: selected.dietaryRestrictions?.some(r => 
+          hasNoRestrictions: selected.dietaryRestrictions?.some(r =>
             (typeof r === 'object' && r && 'id' in r ? r.id : r) === 0
           ) ?? false
         });
-        onClose(); 
+        onClose();
         return;
       }
-      
+
       if (mode === 'create') {
         // Create mode: validate all required fields
         if (!name.trim() || !quantity || !kcalPerUnit) {
           showError("Incomplete Information", "Please complete the food name, quantity, and calories per unit.");
           return;
         }
-        
+
         if (typeof quantity !== "number" || quantity <= 0) {
           showError("Invalid Quantity", "Please enter a valid quantity.");
           return;
         }
-        
+
         if (typeof kcalPerUnit !== "number" || kcalPerUnit <= 0) {
           showError("Invalid Calories", "Please enter valid calories per unit.");
           return;
         }
-        
+
         // When editing a temporary food, don't check for duplicate names against itself
         if (!editingItem && checkFoodNameExists(name)) {
           showError("Duplicate Food Name", `A food named "${name.trim()}" already exists. Please choose a different name or search for the existing food.`);
           return;
         }
-        
+
         // If editing a temporary food and name changed, check for duplicates
         if (editingItem && editingItem.name !== name.trim() && checkFoodNameExists(name)) {
           showError("Duplicate Food Name", `A food named "${name.trim()}" already exists. Please choose a different name or search for the existing food.`);
           return;
         }
-        
-        onConfirm({ 
+
+        onConfirm({
           // Preserve ID if editing an existing temporary food
           ...(editingItem?.id ? { id: editingItem.id } : {}),
-          name: name.trim(), 
-          quantity: quantity, 
+          name: name.trim(),
+          quantity: quantity,
           kCal: Math.round(kcalPerUnit * quantity),
           kcalPerUnit: kcalPerUnit,
           svgLink: createIcon || "",
@@ -385,9 +385,9 @@ export default function FoodModal(props: Props) {
             showError("Invalid Quantity", "Please enter a valid quantity.");
             return;
           }
-          
+
           const existingKcalPerUnit = editingItem?.kcalPerUnit || (editingItem ? editingItem.kCal / editingItem.quantity : 0);
-          
+
           onConfirm({
             ...(editingItem || {}),
             quantity: quantity,
@@ -400,18 +400,18 @@ export default function FoodModal(props: Props) {
             showError("Incomplete Information", "Please complete the food name and calories per unit.");
             return;
           }
-          
+
           if (typeof kcalPerUnit !== "number" || kcalPerUnit < 0) {
             showError("Invalid Calories", "Please enter valid calories per unit.");
             return;
           }
-          
+
           // Check for duplicate names when name changed
           if (editingItem && editingItem.name !== name.trim() && checkFoodNameExists(name)) {
             showError("Duplicate Food Name", `A food named "${name.trim()}" already exists. Please choose a different name.`);
             return;
           }
-          
+
           onConfirm({
             ...(editingItem?.id ? { id: editingItem.id } : {}),
             name: name.trim(),
@@ -436,7 +436,7 @@ export default function FoodModal(props: Props) {
   const getModalTitle = () => {
     switch (mode) {
       case 'search': return "Search Existing Food";
-      case 'create': 
+      case 'create':
         return editingItem ? "Edit Food" : "Create New Food";
       case 'edit': return "Edit Food";
       default: return "Food Modal";
@@ -484,7 +484,7 @@ export default function FoodModal(props: Props) {
                     disabled={isLoadingFoods || isSubmitting}
                     className={`w-full px-4 py-3 bg-card text-foreground border-b border-border focus:outline-none focus:ring-2 focus:ring-ring ${isLoadingFoods || isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
                   />
-                  
+
                   {/* Search Results */}
                   <div className="max-h-[400px] overflow-y-auto">
                     {isLoadingFoods ? (
@@ -522,7 +522,7 @@ export default function FoodModal(props: Props) {
                             </button>
                           );
                         })}
-                        
+
                         {/* Create option in search results */}
                         {onSwitchToCreate && name.trim().length > 0 && !checkFoodNameExists(name.trim()) && (
                           <button
@@ -568,7 +568,7 @@ export default function FoodModal(props: Props) {
                     )}
                   </div>
                 </div>
-                
+
                 {/* Selected Food Indicator */}
                 {selected && (
                   <div className="mt-3 text-sm text-green-200 bg-green-900/30 border border-green-700 rounded-lg p-3">
@@ -595,12 +595,13 @@ export default function FoodModal(props: Props) {
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 flex items-center justify-center bg-muted rounded-full border border-border flex-shrink-0">
                         {selected.svgLink ? (
-                          <Image 
-                            src={selected.svgLink} 
-                            alt={selected.name} 
+                          <Image
+                            src={selected.svgLink}
+                            alt={selected.name}
                             width={24}
                             height={24}
-                            className="w-6 h-6 object-contain" 
+                            unoptimized
+                            className="w-6 h-6 object-contain"
                           />
                         ) : (
                           <Utensils className="w-5 h-5 text-primary" />
@@ -611,7 +612,7 @@ export default function FoodModal(props: Props) {
                         <p className="text-sm text-primary">{kcalSelected} kcal per unit</p>
                       </div>
                     </div>
-                    
+
                     {/* Show preferences and restrictions if available */}
                     {selected.preferences && selected.preferences.length > 0 && (
                       <div>
@@ -646,7 +647,7 @@ export default function FoodModal(props: Props) {
                         </div>
                       </div>
                     )}
-                    
+
                     {selected.dietaryRestrictions && selected.dietaryRestrictions.length > 0 && (
                       <div>
                         <p className="text-xs text-foreground mb-1">Dietary Restrictions:</p>
@@ -725,12 +726,13 @@ export default function FoodModal(props: Props) {
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-10 h-10 flex items-center justify-center bg-muted rounded-full border border-border flex-shrink-0">
                         {editingItem?.svgLink ? (
-                          <Image 
-                            src={editingItem.svgLink} 
-                            alt={editingItem.name} 
+                          <Image
+                            src={editingItem.svgLink}
+                            alt={editingItem.name}
                             width={24}
                             height={24}
-                            className="w-6 h-6 object-contain" 
+                            unoptimized
+                            className="w-6 h-6 object-contain"
                           />
                         ) : (
                           <Utensils className="w-5 h-5 text-primary" />
@@ -741,7 +743,7 @@ export default function FoodModal(props: Props) {
                         <p className="text-sm text-primary">{editingItem?.kcalPerUnit || (editingItem ? editingItem.kCal / editingItem.quantity : 0)} kcal per unit</p>
                       </div>
                     </div>
-                    
+
                     {/* Show preferences and restrictions if available */}
                     {editingItem?.preferences && editingItem.preferences.length > 0 && (
                       <div className="mb-3">
@@ -867,11 +869,10 @@ export default function FoodModal(props: Props) {
                           }
                         }}
                         disabled={isSubmitting}
-                        className={`${inputClass} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${
-                          name.trim() && checkFoodNameExists(name) 
-                            ? 'border-red-500 focus:ring-red-500' 
-                            : ''
-                        }`}
+                        className={`${inputClass} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${name.trim() && checkFoodNameExists(name)
+                          ? 'border-red-500 focus:ring-red-500'
+                          : ''
+                          }`}
                       />
                       {/* Show validation messages */}
                       {editingItem && editingItem.name !== name.trim() && name.trim() && checkFoodNameExists(name) ? (
@@ -937,7 +938,7 @@ export default function FoodModal(props: Props) {
                     </div>
                     <div>
                       <Label className="text-foreground text-sm mb-2 block">Icon</Label>
-                      <IconSelect onSelectionChange={setCreateIcon} />
+                      <IconSelect value={createIcon} onSelectionChange={setCreateIcon} />
                     </div>
                   </div>
 
@@ -952,34 +953,32 @@ export default function FoodModal(props: Props) {
                           onSelectionChange={setCreatePreferences}
                         />
                       </DropdownWrapper>
-                      
+
                       <div>
                         <Label className="text-foreground mb-3 block">Does this food have dietary restrictions?</Label>
                         <div className="flex gap-4 mb-4">
                           <button
                             type="button"
                             onClick={() => setCreateHasRestrictions(true)}
-                            className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${
-                              createHasRestrictions === true
-                                ? 'bg-primary border-border text-primary-foreground'
-                                : 'bg-muted border-border text-foreground hover:border-border'
-                            }`}
+                            className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${createHasRestrictions === true
+                              ? 'bg-primary border-border text-primary-foreground'
+                              : 'bg-muted border-border text-foreground hover:border-border'
+                              }`}
                           >
                             No restrictions (For Everyone)
                           </button>
                           <button
                             type="button"
                             onClick={() => setCreateHasRestrictions(false)}
-                            className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${
-                              createHasRestrictions === false
-                                ? 'bg-primary border-border text-primary-foreground'
-                                : 'bg-muted border-border text-foreground hover:border-border'
-                            }`}
+                            className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${createHasRestrictions === false
+                              ? 'bg-primary border-border text-primary-foreground'
+                              : 'bg-muted border-border text-foreground hover:border-border'
+                              }`}
                           >
                             Has restrictions
                           </button>
                         </div>
-                        
+
                         {createHasRestrictions === false && (
                           <DropdownWrapper label="Select Dietary Restrictions">
                             <CustomCheckbox
@@ -1016,7 +1015,7 @@ export default function FoodModal(props: Props) {
                       {showKorvenOptions ? 'Hide' : 'Show'} options
                     </button>
                   </div>
-                  
+
                   {showKorvenOptions && (
                     <div className="space-y-2">
                       {isLoadingKorven ? (
@@ -1035,11 +1034,10 @@ export default function FoodModal(props: Props) {
                                 setSelectedKorvenProduct(product.name);
                                 setIsKorvenInspired(true);
                               }}
-                              className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
-                                selectedKorvenProduct === product.name
-                                  ? 'bg-primary text-primary-foreground border border-border'
-                                  : 'bg-muted text-foreground hover:bg-accent border border-border'
-                              }`}
+                              className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${selectedKorvenProduct === product.name
+                                ? 'bg-primary text-primary-foreground border border-border'
+                                : 'bg-muted text-foreground hover:bg-accent border border-border'
+                                }`}
                             >
                               {product.name}
                             </button>
@@ -1047,7 +1045,7 @@ export default function FoodModal(props: Props) {
                         </div>
                       ) : (
                         <p className="text-xs text-muted-foreground text-center py-3">
-                          {forMeal 
+                          {forMeal
                             ? 'No suggested meals available.'
                             : 'No suggested ingredients available.'}
                         </p>
@@ -1088,11 +1086,10 @@ export default function FoodModal(props: Props) {
                       }
                     }}
                     disabled={isSubmitting}
-                    className={`${inputClass} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${
-                      name.trim() && checkFoodNameExists(name) 
-                        ? 'border-red-500 focus:ring-red-500' 
-                        : ''
-                    }`}
+                    className={`${inputClass} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${name.trim() && checkFoodNameExists(name)
+                      ? 'border-red-500 focus:ring-red-500'
+                      : ''
+                      }`}
                   />
                   {/* Show validation messages based on whether we're editing or creating */}
                   {editingItem ? (
@@ -1173,7 +1170,7 @@ export default function FoodModal(props: Props) {
                 </div>
                 <div>
                   <Label className="text-foreground text-sm mb-2 block">Icon</Label>
-                  <IconSelect onSelectionChange={setCreateIcon} />
+                  <IconSelect value={createIcon} onSelectionChange={setCreateIcon} />
                 </div>
               </div>
 
@@ -1188,34 +1185,32 @@ export default function FoodModal(props: Props) {
                       onSelectionChange={setCreatePreferences}
                     />
                   </DropdownWrapper>
-                  
+
                   <div>
                     <Label className="text-foreground mb-3 block">Does this food have dietary restrictions?</Label>
                     <div className="flex gap-4 mb-4">
                       <button
                         type="button"
                         onClick={() => setCreateHasRestrictions(true)}
-                        className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${
-                          createHasRestrictions === true
-                            ? 'bg-primary border-border text-primary-foreground'
-                            : 'bg-muted border-border text-foreground hover:border-border'
-                        }`}
+                        className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${createHasRestrictions === true
+                          ? 'bg-primary border-border text-primary-foreground'
+                          : 'bg-muted border-border text-foreground hover:border-border'
+                          }`}
                       >
                         No restrictions (For Everyone)
                       </button>
                       <button
                         type="button"
                         onClick={() => setCreateHasRestrictions(false)}
-                        className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${
-                          createHasRestrictions === false
-                            ? 'bg-primary border-border text-primary-foreground'
-                            : 'bg-muted border-border text-foreground hover:border-border'
-                        }`}
+                        className={`flex-1 py-2 px-4 rounded-lg border transition-colors ${createHasRestrictions === false
+                          ? 'bg-primary border-border text-primary-foreground'
+                          : 'bg-muted border-border text-foreground hover:border-border'
+                          }`}
                       >
                         Has restrictions
                       </button>
                     </div>
-                    
+
                     {createHasRestrictions === false && (
                       <DropdownWrapper label="Select Dietary Restrictions">
                         <CustomCheckbox
@@ -1236,8 +1231,8 @@ export default function FoodModal(props: Props) {
             <div className="flex gap-3">
               {/* Delete Button - Only show in edit mode when outside meal context */}
               {mode === 'edit' && !forMeal && allowDelete && onDelete && (
-                <Button 
-                  type="button" 
+                <Button
+                  type="button"
                   onClick={onDelete}
                   className="flex-1 bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   disabled={isSubmitting}
@@ -1255,18 +1250,18 @@ export default function FoodModal(props: Props) {
                   )}
                 </Button>
               )}
-              
+
               {/* Submit Button */}
-              <Button 
-                type="button" 
-                onClick={handleConfirm} 
+              <Button
+                type="button"
+                onClick={handleConfirm}
                 className={`${mode === 'edit' && !forMeal && allowDelete ? 'flex-1' : 'w-full'} bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed`}
-                disabled={Boolean((mode === 'search' && !selected) || isSubmitting || isLoadingDetails || 
-                          (mode === 'create' && (!name.trim() || !quantity || !kcalPerUnit || 
-                            (!editingItem && checkFoodNameExists(name)) || 
-                            (editingItem && editingItem.name !== name.trim() && checkFoodNameExists(name)))) ||
-                          (mode === 'edit' && !forMeal && (!name.trim() || !kcalPerUnit || 
-                            (editingItem && editingItem.name !== name.trim() && checkFoodNameExists(name)))))}
+                disabled={Boolean((mode === 'search' && !selected) || isSubmitting || isLoadingDetails ||
+                  (mode === 'create' && (!name.trim() || !quantity || !kcalPerUnit ||
+                    (!editingItem && checkFoodNameExists(name)) ||
+                    (editingItem && editingItem.name !== name.trim() && checkFoodNameExists(name)))) ||
+                  (mode === 'edit' && !forMeal && (!name.trim() || !kcalPerUnit ||
+                    (editingItem && editingItem.name !== name.trim() && checkFoodNameExists(name)))))}
               >
                 {isSubmitting ? (
                   <>
