@@ -159,11 +159,11 @@ export function UserOwnFoods({ refreshTrigger = 0 }: UserOwnFoodsProps) {
         onClose={closeViewModal}
       />
 
-      {/* Edit Modal - Using original EditForm with Korven integration */}
+      {/* Edit Modal */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent className="sm:max-w-[600px] bg-card border-border">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-border bg-card sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold text-foreground">
+            <DialogTitle className="text-xl font-bold text-foreground">
               Edit Food
             </DialogTitle>
           </DialogHeader>

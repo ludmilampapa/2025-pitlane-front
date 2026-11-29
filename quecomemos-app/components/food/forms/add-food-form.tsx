@@ -127,18 +127,15 @@ export function AddFoodForm({ className, onSuccess, ...props }: AddFoodFormProps
       setIsKorvenInspired(false);
       setShowKorvenOptions(false);
 
-      console.log('About to show success notification for:', foodName);
       showSuccess(
         "Food Added Successfully!",
         `"${foodName}" has been added to your food list with all selected preferences and restrictions.`,
         <Plus className="w-8 h-8" />
       );
-      console.log('Success notification called');
 
       // Delay onSuccess to allow notification to show
       if (onSuccess) {
         setTimeout(() => {
-          console.log('Calling onSuccess after delay');
           onSuccess();
         }, 1000);
       }
@@ -320,7 +317,7 @@ export function AddFoodForm({ className, onSuccess, ...props }: AddFoodFormProps
                 </div>
                 
                 {hasRestrictions === true && (
-                  <DropdownWrapper label="Select Dietary Restrictions">
+                  <DropdownWrapper label="Select Dietary Restrictions" hideLabel defaultExpanded>
                     <CustomCheckbox
                       initialOptions={restrictions.length > 0 ? restrictions : []}
                       endpoint="dietary-restrictions/excluding-for-everyone"
@@ -330,7 +327,10 @@ export function AddFoodForm({ className, onSuccess, ...props }: AddFoodFormProps
                 )}
               </div>
 
-              <IconSelect onSelectionChange={setIcon} />
+              <div className="space-y-1.5">
+                <Label className="text-foreground text-sm font-medium">Icon (Optional)</Label>
+                <IconSelect value={icon} onSelectionChange={setIcon} />
+              </div>
             </div>
 
             <div className="flex justify-center pt-4">

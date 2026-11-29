@@ -191,6 +191,7 @@ export function MealModal({ meal, isOpen, onClose, onEdit }: MealModalProps) {
                           alt={mealFood.food.name} 
                           width={24}
                           height={24}
+                          unoptimized
                           className="w-6 h-6 object-contain" 
                         />
                       ) : (

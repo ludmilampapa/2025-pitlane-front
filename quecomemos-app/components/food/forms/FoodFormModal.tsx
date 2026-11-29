@@ -45,6 +45,7 @@ export function FoodFormModal({ isOpen, onClose, mode, existingFood }: FoodFormM
       }
 
       if (mode === 'edit' && existingFood?.id) {
+        const hasNoRestrictions = foodPayload.hasNoRestrictions === true;
         const response = await fetch(`${API_BASE_URL}/foods/${existingFood.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -53,7 +54,8 @@ export function FoodFormModal({ isOpen, onClose, mode, existingFood }: FoodFormM
             kCal: foodPayload.kcalPerUnit || foodPayload.kCal, // Calories per unit
             svgLink: foodPayload.svgLink ?? '',
             preferences: foodPayload.preferences || [],
-            dietaryRestrictions: foodPayload.dietaryRestrictions || []
+            dietaryRestrictions: hasNoRestrictions ? [] : (foodPayload.dietaryRestrictions || []),
+            hasNoRestrictions,
           }),
         });
 

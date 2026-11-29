@@ -453,6 +453,7 @@ export function EditMealForm({ meal, onSuccess, onMealUpdated }: EditMealFormPro
                         alt={food.name}
                         width={24}
                         height={24}
+                        unoptimized
                         className="w-6 h-6 object-contain"
                       />
                     ) : (

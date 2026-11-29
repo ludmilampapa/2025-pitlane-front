@@ -1,7 +1,18 @@
 "use client";
-import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { API_BASE_URL } from '@/lib/config/api';
+
+function isInvalidRefreshTokenError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const msg = 'message' in error && typeof error.message === 'string' ? error.message.toLowerCase() : '';
+  const code = 'code' in error && typeof error.code === 'string' ? error.code.toLowerCase() : '';
+  return (
+    code === 'refresh_token_not_found' ||
+    msg.includes('refresh token not found') ||
+    msg.includes('invalid refresh token')
+  );
+}
 
 // Interfaces
 interface UserProfile {
@@ -61,7 +72,18 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
+
+  const clearStaleLocalSession = useCallback(async () => {
+    userDataCache.clear();
+    setUserData({ profile: null, preferences: null });
+    setError(null);
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // Ignore secondary signOut errors while clearing stale tokens
+    }
+  }, [supabase]);
 
   const fetchUserData = useCallback(async (forceRefresh = false) => {
     try {
@@ -71,8 +93,18 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       const { data: claims, error: claimsError } = await supabase.auth.getClaims();
       
       if (claimsError || !claims?.claims) {
+        if (isInvalidRefreshTokenError(claimsError)) {
+          await clearStaleLocalSession();
+          setLoading(false);
+          return;
+        }
         // Check if user is in the process of signing out by checking session
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (isInvalidRefreshTokenError(sessionError)) {
+          await clearStaleLocalSession();
+          setLoading(false);
+          return;
+        }
         if (!session) {
           // User is signing out, don't show error
           setUserData({ profile: null, preferences: null });
@@ -177,9 +209,15 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       
       setUserData(completeUserData);
     } catch (err) {
+      if (isInvalidRefreshTokenError(err)) {
+        await clearStaleLocalSession();
+        return;
+      }
       // Double-check if user is signing out before setting error
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (isInvalidRefreshTokenError(sessionError)) {
+        await clearStaleLocalSession();
+      } else if (!session) {
         // User is signing out, don't show error
         setUserData({ profile: null, preferences: null });
       } else {
@@ -189,7 +227,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, clearStaleLocalSession]);
 
   // Función para actualizar el perfil localmente (sin refetch)
   const updateProfile = useCallback((updates: Partial<UserProfile>) => {
@@ -255,37 +293,51 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
 
   useEffect(() => {
     const initializeUserData = async () => {
-      // Verificar si ya tenemos data válida en cache antes de hacer fetch
-      const { data: claims } = await supabase.auth.getClaims();
-      if (claims?.claims?.sub) {
-        const userId = claims.claims.sub;
-        const now = Date.now();
-        const cached = userDataCache.get(userId);
-        
-        // Si tenemos cache válido, usarlo directamente sin loading pero con email fresco
-        if (cached && (now - cached.timestamp) < CACHE_TTL) {
-          // Get fresh email from auth even when using cache
-          const { data: { user } } = await supabase.auth.getUser();
-          const emailFromAuth = user?.email || '';
-          
-          const updatedUserData = {
-            ...cached.data,
-            profile: cached.data.profile ? {
-              ...cached.data.profile,
-              email: emailFromAuth
-            } : null
-          };
-          
-          setUserData(updatedUserData);
+      try {
+        // Verificar si ya tenemos data válida en cache antes de hacer fetch
+        const { data: claims, error: claimsError } = await supabase.auth.getClaims();
+        if (isInvalidRefreshTokenError(claimsError)) {
+          await clearStaleLocalSession();
           setLoading(false);
           setIsInitialized(true);
-          return; // No hacer fetch si el cache es válido
+          return;
         }
+        if (claims?.claims?.sub) {
+          const userId = claims.claims.sub;
+          const now = Date.now();
+          const cached = userDataCache.get(userId);
+          
+          // Si tenemos cache válido, usarlo directamente sin loading pero con email fresco
+          if (cached && (now - cached.timestamp) < CACHE_TTL) {
+            // Get fresh email from auth even when using cache
+            const { data: { user } } = await supabase.auth.getUser();
+            const emailFromAuth = user?.email || '';
+            
+            const updatedUserData = {
+              ...cached.data,
+              profile: cached.data.profile ? {
+                ...cached.data.profile,
+                email: emailFromAuth
+              } : null
+            };
+            
+            setUserData(updatedUserData);
+            setLoading(false);
+            setIsInitialized(true);
+            return; // No hacer fetch si el cache es válido
+          }
+        }
+        
+        // Solo hacer fetch si no hay cache válido
+        await fetchUserData();
+        setIsInitialized(true);
+      } catch (err) {
+        if (isInvalidRefreshTokenError(err)) {
+          await clearStaleLocalSession();
+        }
+        setLoading(false);
+        setIsInitialized(true);
       }
-      
-      // Solo hacer fetch si no hay cache válido
-      await fetchUserData();
-      setIsInitialized(true);
     };
 
     initializeUserData();
@@ -328,7 +380,14 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     // (updating shared Supabase cookies), refresh UserContext immediately when this tab regains focus.
     const syncSessionOnFocus = async () => {
       if (document.visibilityState === 'hidden') return;
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (isInvalidRefreshTokenError(sessionError)) {
+        await clearStaleLocalSession();
+        if (userData.profile?.id) {
+          window.location.assign('/auth/login');
+        }
+        return;
+      }
       const sessionUserId = session?.user?.id ?? null;
       const currentProfileId = userData.profile?.id ?? null;
       if (!sessionUserId && currentProfileId) {
@@ -349,7 +408,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       window.removeEventListener('focus', syncSessionOnFocus);
       document.removeEventListener('visibilitychange', syncSessionOnFocus);
     };
-  }, [supabase, isInitialized, userData.profile?.id, fetchUserData]);
+  }, [supabase, isInitialized, userData.profile?.id, fetchUserData, clearStaleLocalSession]);
 
 
   const value: UserContextType = {

@@ -5,11 +5,13 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Trophy, Calendar, Lock } from 'lucide-react';
+import type { LockedBadgeData } from '@/lib/hooks/useUserBadges';
 
 interface BadgeData {
   BadgeID: number;
   name: string;
   description: string;
+  requirements?: string | null;
   badgeType: string;
   iconUrl?: string;
   earnedAt: string;
@@ -19,14 +21,46 @@ interface BadgeData {
 
 interface UserBadgesProps {
   badges: BadgeData[];
+  lockedBadges?: LockedBadgeData[];
   totalBadges?: number;
   loading?: boolean;
 }
 
-export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesProps) {
+function getUnlockRequirement(badge: LockedBadgeData): string {
+  if (badge.requirements && badge.requirements.trim()) {
+    return badge.requirements.trim();
+  }
+  switch (badge.badgeType) {
+    case 'group_creation':
+      return 'Create at least 1 group.';
+    case 'voting_participation':
+      return 'Participate in at least 1 group voting session.';
+    case 'voting_winner':
+      return 'Win at least 1 group voting session with your meal proposal.';
+    case 'meal_creation':
+      return 'Create at least 1 meal recipe.';
+    case 'challenge_completed':
+      return 'Reach the completion goal of a group challenge.';
+    default:
+      return badge.description || 'Complete group activities to unlock this badge.';
+  }
+}
+
+export function UserBadges({
+  badges,
+  lockedBadges = [],
+  totalBadges,
+  loading = false,
+}: UserBadgesProps) {
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
-  const effectiveTotal = Math.max(badges.length, totalBadges ?? badges.length);
-  const lockedCount = Math.max(0, effectiveTotal - badges.length);
+  const effectiveTotal = Math.max(
+    badges.length + lockedBadges.length,
+    totalBadges ?? badges.length + lockedBadges.length
+  );
+  const fallbackLockedCount =
+    lockedBadges.length > 0 ? 0 : Math.max(0, effectiveTotal - badges.length);
+  const totalLockedCount = lockedBadges.length + fallbackLockedCount;
+
   if (loading) {
     return (
       <Card>
@@ -45,7 +79,7 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
     );
   }
 
-  if (badges.length === 0 && lockedCount === 0) {
+  if (badges.length === 0 && totalLockedCount === 0) {
     return (
       <Card>
         <CardHeader>
@@ -94,8 +128,10 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
         return 'Winner';
       case 'meal_creation':
         return 'Chef';
+      case 'challenge_completed':
+        return 'Challenge';
       default:
-        return badgeType.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+        return badgeType.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase());
     }
   };
 
@@ -122,9 +158,9 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
             <Trophy className="w-5 h-5 text-yellow-500" />
             Badges ({badges.length} / {effectiveTotal})
           </span>
-          {lockedCount > 0 && (
+          {totalLockedCount > 0 && (
             <span className="text-xs font-medium text-muted-foreground">
-              {lockedCount} hidden left to discover
+              {totalLockedCount} left to unlock
             </span>
           )}
         </CardTitle>
@@ -182,21 +218,55 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
             </div>
           ))}
 
-          {Array.from({ length: lockedCount }).map((_, idx) => (
+          {lockedBadges.map((locked) => (
             <div
-              key={`locked-badge-${idx}`}
-              className="flex flex-col justify-between gap-3 overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground opacity-85 select-none"
+              key={`locked-${locked.BadgeID}`}
+              className="flex flex-col justify-between gap-3 overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground"
             >
               <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
+                <div
+                  title="Unlock this badge to reveal its image"
+                  aria-label="Hidden badge image"
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-dashed border-border bg-muted text-muted-foreground"
+                >
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="mb-1 text-sm font-semibold leading-snug text-foreground/85">
+                    {locked.name}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    <span className="font-semibold text-foreground/75">How to unlock: </span>
+                    {getUnlockRequirement(locked)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                <Badge variant="outline" className="whitespace-nowrap text-xs text-muted-foreground">
+                  Locked · {formatBadgeType(locked.badgeType)}
+                </Badge>
+                <span className="whitespace-nowrap text-xs text-muted-foreground/80">
+                  Image hidden
+                </span>
+              </div>
+            </div>
+          ))}
+
+          {Array.from({ length: fallbackLockedCount }).map((_, idx) => (
+            <div
+              key={`locked-badge-${idx}`}
+              className="flex flex-col justify-between gap-3 overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/35 p-4 text-muted-foreground"
+            >
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-dashed border-border bg-muted text-muted-foreground">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h3 className="mb-1 text-sm font-semibold leading-snug text-foreground/80">
-                    ??? · Secret Badge
+                    Locked Badge
                   </h3>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Keep playing, voting, and completing challenges to discover this badge.
+                    Keep playing, voting, creating meals, and completing group challenges to unlock this badge.
                   </p>
                 </div>
               </div>
@@ -205,7 +275,7 @@ export function UserBadges({ badges, totalBadges, loading = false }: UserBadgesP
                   Locked
                 </Badge>
                 <span className="whitespace-nowrap text-xs text-muted-foreground/80">
-                  Undiscovered
+                  Image hidden
                 </span>
               </div>
             </div>

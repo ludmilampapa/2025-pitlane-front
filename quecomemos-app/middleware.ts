@@ -44,12 +44,33 @@ export async function middleware(request: NextRequest) {
   // Cryptographically verify user session with Supabase Auth
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
   if (!user) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
-    return NextResponse.redirect(url);
+    const redirectResponse = NextResponse.redirect(url);
+
+    // Preserve any cookie mutations Supabase performed while validating/clearing the session
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+
+    // If auth failed with an invalid/stale refresh token, explicitly clear stale Supabase cookies
+    // so the browser does not keep retrying a dead refresh token on /auth/login
+    if (error) {
+      request.cookies.getAll().forEach((cookie) => {
+        if (cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")) {
+          redirectResponse.cookies.set(cookie.name, "", {
+            path: "/",
+            maxAge: 0,
+          });
+        }
+      });
+    }
+
+    return redirectResponse;
   }
 
   return response;

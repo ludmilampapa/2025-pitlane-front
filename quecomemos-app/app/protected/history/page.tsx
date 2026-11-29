@@ -136,7 +136,7 @@ export default function UserHistoryPage() {
   const { allMeals, loadingMeals, fetchAllMeals } = useMeals();
   const { showNotification, showSuccess } = useGlobalNotification();
   const { triggerRefresh } = useCalorieProgressContext();
-  const { badges, stats, loading: loadingBadges } = useUserBadges(profile?.id);
+  const { badges, lockedBadges, stats, loading: loadingBadges } = useUserBadges(profile?.id);
   const {
     loading: loadingGroupActivity,
     votings,
@@ -682,6 +682,7 @@ export default function UserHistoryPage() {
           {/* User Badges */}
           <UserBadges
             badges={badges}
+            lockedBadges={lockedBadges}
             totalBadges={stats?.totalBadges}
             loading={loadingBadges}
           />

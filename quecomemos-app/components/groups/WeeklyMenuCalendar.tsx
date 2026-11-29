@@ -51,28 +51,28 @@ export const CALENDAR_MOMENTS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
   accentClass: string;
 }> = [
-  {
-    key: 'breakfast',
-    label: 'Breakfast',
-    timeHint: 'Morning',
-    Icon: Coffee,
-    accentClass: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25',
-  },
-  {
-    key: 'lunch',
-    label: 'Lunch',
-    timeHint: 'Midday',
-    Icon: Sun,
-    accentClass: 'text-secondary bg-secondary/10 border-secondary/25',
-  },
-  {
-    key: 'dinner',
-    label: 'Dinner',
-    timeHint: 'Evening',
-    Icon: Moon,
-    accentClass: 'text-primary bg-primary/10 border-primary/25',
-  },
-];
+    {
+      key: 'breakfast',
+      label: 'Breakfast',
+      timeHint: 'Morning',
+      Icon: Coffee,
+      accentClass: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25',
+    },
+    {
+      key: 'lunch',
+      label: 'Lunch',
+      timeHint: 'Midday',
+      Icon: Sun,
+      accentClass: 'text-secondary bg-secondary/10 border-secondary/25',
+    },
+    {
+      key: 'dinner',
+      label: 'Dinner',
+      timeHint: 'Evening',
+      Icon: Moon,
+      accentClass: 'text-primary bg-primary/10 border-primary/25',
+    },
+  ];
 
 interface WeeklyMenuCalendarProps {
   groupId: number | string;
@@ -213,10 +213,10 @@ export function WeeklyMenuCalendar({
     const q = paletteQuery.trim().toLowerCase();
     const list = q
       ? meals.filter(
-          (m) =>
-            m.name.toLowerCase().includes(q) ||
-            (m.description || '').toLowerCase().includes(q)
-        )
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.description || '').toLowerCase().includes(q)
+      )
       : meals;
     return list.slice(0, 20);
   }, [meals, paletteQuery]);
@@ -574,21 +574,19 @@ export function WeeklyMenuCalendar({
                       onClick={() =>
                         setArmedMeal((prev) => (prev?.MealID === meal.MealID ? null : meal))
                       }
-                      className={`flex shrink-0 cursor-grab items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all active:cursor-grabbing ${
-                        isArmed
-                          ? 'border-primary bg-primary text-primary-foreground shadow-sm ring-2 ring-primary/30'
-                          : 'border-border bg-card text-foreground hover:border-primary/50 hover:bg-primary/5'
-                      }`}
+                      className={`flex shrink-0 cursor-grab items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all active:cursor-grabbing ${isArmed
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm ring-2 ring-primary/30'
+                        : 'border-border bg-card text-foreground hover:border-primary/50 hover:bg-primary/5'
+                        }`}
                     >
                       <Utensils className="h-3.5 w-3.5 shrink-0 opacity-75" />
                       <span className="max-w-[150px] truncate font-semibold">{meal.name}</span>
                       {kcal > 0 && (
                         <span
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                            isArmed
-                              ? 'bg-primary-foreground/20 text-primary-foreground'
-                              : 'bg-primary/10 text-primary'
-                          }`}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${isArmed
+                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            : 'bg-primary/10 text-primary'
+                            }`}
                         >
                           {kcal} kcal
                         </span>
@@ -625,19 +623,17 @@ export function WeeklyMenuCalendar({
                   {weekDays.map((day) => (
                     <div
                       key={day.dateKey}
-                      className={`border-l border-border/70 px-2.5 py-2.5 text-center ${
-                        day.isToday
-                          ? 'bg-secondary/10'
-                          : day.isPast
-                            ? 'bg-muted/45 opacity-60'
-                            : ''
-                      }`}
+                      className={`border-l border-border/70 px-2.5 py-2.5 text-center ${day.isToday
+                        ? 'bg-secondary/10'
+                        : day.isPast
+                          ? 'bg-muted/45 opacity-60'
+                          : ''
+                        }`}
                     >
                       <div className="flex items-center justify-center gap-1">
                         <span
-                          className={`text-xs font-bold uppercase tracking-wider ${
-                            day.isToday ? 'text-secondary' : 'text-muted-foreground'
-                          }`}
+                          className={`text-xs font-bold uppercase tracking-wider ${day.isToday ? 'text-secondary' : 'text-muted-foreground'
+                            }`}
                         >
                           {day.shortName}
                         </span>
@@ -649,9 +645,8 @@ export function WeeklyMenuCalendar({
                         )}
                       </div>
                       <p
-                        className={`mt-0.5 text-xs font-semibold ${
-                          day.isToday ? 'text-foreground' : 'text-muted-foreground'
-                        }`}
+                        className={`mt-0.5 text-xs font-semibold ${day.isToday ? 'text-foreground' : 'text-muted-foreground'
+                          }`}
                       >
                         {day.monthShort} {day.dayNumber}
                       </p>
@@ -665,9 +660,8 @@ export function WeeklyMenuCalendar({
                   return (
                     <div
                       key={momentMeta.key}
-                      className={`grid grid-cols-[130px_repeat(7,minmax(0,1fr))] ${
-                        rowIdx < CALENDAR_MOMENTS.length - 1 ? 'border-b border-border/70' : ''
-                      }`}
+                      className={`grid grid-cols-[130px_repeat(7,minmax(0,1fr))] ${rowIdx < CALENDAR_MOMENTS.length - 1 ? 'border-b border-border/70' : ''
+                        }`}
                     >
                       {/* Row Header */}
                       <div className="flex flex-col justify-center gap-1 bg-muted/15 px-3.5 py-4">
@@ -748,21 +742,19 @@ export function WeeklyMenuCalendar({
                                 }
                               }
                             }}
-                            className={`group relative flex min-h-[102px] flex-col justify-between border-l border-border/70 p-2.5 transition-all ${
-                              isPastDay
-                                ? 'cursor-not-allowed bg-muted/35 opacity-60'
-                                : isDragOver
-                                  ? 'bg-primary/15 ring-2 ring-inset ring-primary'
-                                  : day.isToday
-                                    ? 'bg-secondary/[0.04]'
-                                    : 'bg-card'
-                            } ${
-                              armedMeal && canEditCell
+                            className={`group relative flex min-h-[102px] flex-col justify-between border-l border-border/70 p-2.5 transition-all ${isPastDay
+                              ? 'cursor-not-allowed bg-muted/35 opacity-60'
+                              : isDragOver
+                                ? 'bg-primary/15 ring-2 ring-inset ring-primary'
+                                : day.isToday
+                                  ? 'bg-secondary/[0.04]'
+                                  : 'bg-card'
+                              } ${armedMeal && canEditCell
                                 ? 'cursor-crosshair hover:bg-primary/10 hover:ring-1 hover:ring-inset hover:ring-primary/50'
                                 : isInteractive
                                   ? 'cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
                                   : ''
-                            } ${isCellSaving ? 'opacity-60' : ''}`}
+                              } ${isCellSaving ? 'opacity-60' : ''}`}
                           >
                             {dishName ? (
                               <>
