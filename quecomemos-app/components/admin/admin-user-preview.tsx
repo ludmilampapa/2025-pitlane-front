@@ -84,13 +84,13 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
 
   return (
     <div className={className}>
-      <Card className="bg-neutral-800 border-amber-800/30">
+      <Card className="rounded-2xl border-border bg-card text-card-foreground shadow-sm">
         <CardHeader>
-          <CardTitle className="text-amber-100 flex items-center gap-2">
-            <Eye className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-foreground">
+            <Eye className="h-5 w-5 text-primary" />
             User View Preview
           </CardTitle>
-          <CardDescription className="text-gray-400">
+          <CardDescription className="text-muted-foreground">
             Preview what users would see based on their preferences and dietary restrictions
           </CardDescription>
         </CardHeader>
@@ -98,7 +98,7 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
           <div className="space-y-6">
             {/* Preference Selection */}
             <div>
-              <Label className="text-amber-200 mb-3 block">User Preferences</Label>
+              <Label className="mb-3 block text-sm font-semibold text-foreground">User Preferences</Label>
               <CustomCheckbox
                 initialOptions={selectedPreferences}
                 endpoint="preferences"
@@ -108,7 +108,7 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
 
             {/* Dietary Restrictions Selection */}
             <div>
-              <Label className="text-amber-200 mb-3 block">User Dietary Restrictions</Label>
+              <Label className="mb-3 block text-sm font-semibold text-foreground">User Dietary Restrictions</Label>
               <CustomCheckbox
                 initialOptions={selectedRestrictions}
                 endpoint="dietary-restrictions/excluding-for-everyone"
@@ -117,11 +117,11 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
             </div>
 
             {/* Preview Controls */}
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Button
                 onClick={handleStartPreview}
                 disabled={isLoading}
-                className="bg-amber-700 hover:bg-amber-600 text-white"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {isLoading ? (
                   <>
@@ -140,7 +140,7 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
                 <Button
                   onClick={handleStopPreview}
                   variant="outline"
-                  className="border-amber-700/50 text-amber-200 hover:bg-amber-700/20"
+                  className="border-border bg-background text-foreground hover:bg-muted"
                 >
                   Stop Preview
                 </Button>
@@ -149,17 +149,17 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
 
             {/* Preview Info */}
             {isPreviewActive && (
-              <div className="bg-amber-900/20 p-3 rounded-lg border border-amber-700/30">
-                <p className="text-sm text-amber-200">
+              <div className="rounded-xl border border-primary/25 bg-primary/10 p-3">
+                <p className="text-sm text-foreground">
                   <strong>Previewing:</strong> User with {selectedPreferences.length} preference(s) and {selectedRestrictions.length} dietary restriction(s)
                 </p>
                 {selectedRestrictions.length === 0 && (
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     No dietary restrictions = User can see ALL foods
                   </p>
                 )}
                 {selectedRestrictions.length > 0 && (
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     With restrictions = User sees only &quot;For Everyone&quot; foods + foods matching their restrictions
                   </p>
                 )}
@@ -173,15 +173,15 @@ export function AdminUserPreview({ className }: AdminUserPreviewProps) {
       {isPreviewActive && (
         <div className="mt-6">
           <div className="mb-4">
-            <h3 className="text-lg font-semibold text-amber-200">
+            <h3 className="text-lg font-semibold text-foreground">
               User View ({previewFoods.length} foods visible)
             </h3>
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-muted-foreground">
               This is exactly what a user with the selected preferences and restrictions would see
             </p>
           </div>
           
-          <div className="bg-neutral-900/50 p-4 rounded-lg border border-amber-800/20">
+          <div className="rounded-2xl border border-border bg-muted/40 p-4">
             <UserFoods foods={previewFoods} mockUserData={mockUserData} />
           </div>
         </div>
