@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Trophy, Target, CalendarDays, Plus, X, HeartHandshake, Pencil, Trash2, CheckCircle2, Clock, Award, Crown, Medal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { AddFoodForm } from '@/components/food/forms/add-food-form';
 import { ChallengeCheckInStatus } from '@/components/challenges/ChallengeCheckInStatus';
+import { ChallengeRaceTrack } from '@/components/challenges/ChallengeRaceTrack';
 import { triggerBadgeCheck } from '@/components/common/BadgeUnlockWatcher';
 import { isAutoTrackedChallenge } from '@/lib/utils/challengeRules';
 import { GroupChallengesService } from '@/lib/services/GroupChallengesService';
@@ -50,10 +51,15 @@ function getOutcomeBadge(outcome: string | undefined, status: 'upcoming' | 'acti
   return { label: 'In progress', className: 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200' };
 }
 
-export default function GroupChallengesPage() {
+function GroupChallengesPageContent() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const groupId = params.id as string;
+  const rawChallengeId = searchParams.get('challengeId');
+  const parsedChallengeId = rawChallengeId ? Number(rawChallengeId) : NaN;
+  const focusedChallengeId =
+    Number.isInteger(parsedChallengeId) && parsedChallengeId > 0 ? parsedChallengeId : null;
   const { userData } = useUser();
   const profileId = userData?.profile?.id;
 
@@ -101,25 +107,27 @@ export default function GroupChallengesPage() {
       setChallenges(challengeData);
 
       const todayLocal = formatLocalYMD(new Date());
-      for (const challenge of challengeData as Challenge[]) {
-        const [progressRes, rankingRes] = await Promise.all([
-          fetch(
-            `${API_BASE_URL}/challenges/${challenge.ChallengeID}/progress/${profileId}?date=${encodeURIComponent(todayLocal)}`,
-            { cache: 'no-store' }
-          ),
-          fetch(`${API_BASE_URL}/challenges/${challenge.ChallengeID}/ranking/${profileId}`, {
-            cache: 'no-store',
-          }),
-        ]);
-        if (progressRes.ok) {
-          const data = await progressRes.json();
-          setProgress((current) => ({ ...current, [challenge.ChallengeID]: data }));
-        }
-        if (rankingRes.ok) {
-          const data = await rankingRes.json();
-          setRanking((current) => ({ ...current, [challenge.ChallengeID]: data }));
-        }
-      }
+      await Promise.all(
+        (challengeData as Challenge[]).map(async (challenge) => {
+          const [progressRes, rankingRes] = await Promise.all([
+            fetch(
+              `${API_BASE_URL}/challenges/${challenge.ChallengeID}/progress/${profileId}?date=${encodeURIComponent(todayLocal)}`,
+              { cache: 'no-store' }
+            ),
+            fetch(`${API_BASE_URL}/challenges/${challenge.ChallengeID}/ranking/${profileId}`, {
+              cache: 'no-store',
+            }),
+          ]);
+          if (progressRes.ok) {
+            const data = await progressRes.json();
+            setProgress((current) => ({ ...current, [challenge.ChallengeID]: data }));
+          }
+          if (rankingRes.ok) {
+            const data = await rankingRes.json();
+            setRanking((current) => ({ ...current, [challenge.ChallengeID]: data }));
+          }
+        })
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -220,6 +228,9 @@ export default function GroupChallengesPage() {
       await GroupChallengesService.deleteChallenge(challenge.ChallengeID);
       if (editingChallengeId === challenge.ChallengeID) {
         resetChallengeForm();
+      }
+      if (focusedChallengeId === challenge.ChallengeID) {
+        router.replace(`/protected/groups/${groupId}/challenges`);
       }
       await fetchData();
     } catch (err) {
@@ -372,187 +383,187 @@ export default function GroupChallengesPage() {
               <form onSubmit={createChallenge} className="grid gap-4 md:grid-cols-2">
                 <Input className="md:col-span-2" placeholder="Challenge name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                 <Textarea className="md:col-span-2" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              {(() => {
-                const todayYmdForm = formatLocalYMD(new Date());
-                const editingChallenge =
-                  editingChallengeId !== null
-                    ? challenges.find((c) => c.ChallengeID === editingChallengeId) ?? null
-                    : null;
-                const isStartDateLocked = Boolean(
-                  editingChallenge && editingChallenge.startDate.slice(0, 10) < todayYmdForm
-                );
-                return (
-                  <>
-                    <div className="space-y-1.5">
-                      <label htmlFor="challenge-start-date" className="text-sm font-medium text-foreground">
-                        From
-                      </label>
-                      <Input
-                        id="challenge-start-date"
-                        type="date"
-                        value={form.startDate}
-                        min={isStartDateLocked ? undefined : todayYmdForm}
-                        disabled={isStartDateLocked}
-                        onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                        required
-                      />
-                      {isStartDateLocked && (
-                        <p className="text-[11px] text-muted-foreground">
-                          Locked because this challenge has already started.
-                        </p>
-                      )}
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="challenge-end-date" className="text-sm font-medium text-foreground">
-                        To
-                      </label>
-                      <Input
-                        id="challenge-end-date"
-                        type="date"
-                        value={form.endDate}
-                        min={
-                          form.startDate && form.startDate > todayYmdForm
-                            ? form.startDate
-                            : todayYmdForm
-                        }
-                        onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </>
-                );
-              })()}
+                {(() => {
+                  const todayYmdForm = formatLocalYMD(new Date());
+                  const editingChallenge =
+                    editingChallengeId !== null
+                      ? challenges.find((c) => c.ChallengeID === editingChallengeId) ?? null
+                      : null;
+                  const isStartDateLocked = Boolean(
+                    editingChallenge && editingChallenge.startDate.slice(0, 10) < todayYmdForm
+                  );
+                  return (
+                    <>
+                      <div className="space-y-1.5">
+                        <label htmlFor="challenge-start-date" className="text-sm font-medium text-foreground">
+                          From
+                        </label>
+                        <Input
+                          id="challenge-start-date"
+                          type="date"
+                          value={form.startDate}
+                          min={isStartDateLocked ? undefined : todayYmdForm}
+                          disabled={isStartDateLocked}
+                          onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                          required
+                        />
+                        {isStartDateLocked && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Locked because this challenge has already started.
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <label htmlFor="challenge-end-date" className="text-sm font-medium text-foreground">
+                          To
+                        </label>
+                        <Input
+                          id="challenge-end-date"
+                          type="date"
+                          value={form.endDate}
+                          min={
+                            form.startDate && form.startDate > todayYmdForm
+                              ? form.startDate
+                              : todayYmdForm
+                          }
+                          onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                          required
+                        />
+                      </div>
+                    </>
+                  );
+                })()}
 
-              <div className="md:col-span-2 space-y-2">
-                <span className="text-sm font-medium text-foreground">Completion goal</span>
-                <p className="text-xs text-muted-foreground">
-                  Minimum percentage of the challenge period required to complete this goal.
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {TARGET_GOAL_OPTIONS.map((option) => {
-                    const selected = form.targetPercentage === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setForm({ ...form, targetPercentage: option.value })}
-                        className={`flex flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-colors ${selected
+                <div className="md:col-span-2 space-y-2">
+                  <span className="text-sm font-medium text-foreground">Completion goal</span>
+                  <p className="text-xs text-muted-foreground">
+                    Minimum percentage of the challenge period required to complete this goal.
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {TARGET_GOAL_OPTIONS.map((option) => {
+                      const selected = form.targetPercentage === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setForm({ ...form, targetPercentage: option.value })}
+                          className={`flex flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-colors ${selected
                             ? 'border-primary bg-primary/10 text-primary shadow-xs'
                             : 'border-border bg-card text-foreground hover:border-primary/40'
-                          }`}
-                      >
-                        <span className="text-base font-bold">{option.label}</span>
-                        <span className="text-[11px] text-muted-foreground">{option.hint}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="md:col-span-2 space-y-2.5 rounded-xl border border-border bg-muted/30 p-4">
-                <div className="flex items-start gap-2">
-                  <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <div>
-                    <label htmlFor="challenge-paused-food" className="text-sm font-medium text-foreground">
-                      Foods to take a break from (optional)
-                    </label>
-                    <p className="text-xs text-muted-foreground">
-                      Linked to meal logging as a gentle mindful reminder — never blocks or shames members.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <Input
-                    id="challenge-paused-food"
-                    placeholder="Filter foods from catalog..."
-                    value={pausedInput}
-                    onChange={(e) => setPausedInput(e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowCreateFoodModal(true)}
-                    className="shrink-0"
-                  >
-                    <Plus className="mr-1 h-4 w-4" />
-                    Create food
-                  </Button>
-                </div>
-
-                {form.pausedFoods.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {form.pausedFoods.map((item) => (
-                      <span
-                        key={item}
-                        className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-800 dark:text-amber-200"
-                      >
-                        {item}
-                        <button
-                          type="button"
-                          onClick={() => removePausedFood(item)}
-                          className="rounded-full p-0.5 hover:bg-amber-500/20"
-                          aria-label={`Remove ${item}`}
+                            }`}
                         >
-                          <X className="h-3 w-3" />
+                          <span className="text-base font-bold">{option.label}</span>
+                          <span className="text-[11px] text-muted-foreground">{option.hint}</span>
                         </button>
-                      </span>
-                    ))}
+                      );
+                    })}
                   </div>
-                )}
+                </div>
 
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Choose from catalog foods
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {catalogFoods
-                      .filter((food) =>
-                        !pausedInput.trim() ||
-                        food.name.toLowerCase().includes(pausedInput.trim().toLowerCase())
-                      )
-                      .slice(0, 18)
-                      .map((food) => {
-                        const isSelected = form.pausedFoods.some(
-                          (item) => item.toLowerCase() === food.name.toLowerCase()
-                        );
-                        return (
+                <div className="md:col-span-2 space-y-2.5 rounded-xl border border-border bg-muted/30 p-4">
+                  <div className="flex items-start gap-2">
+                    <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <div>
+                      <label htmlFor="challenge-paused-food" className="text-sm font-medium text-foreground">
+                        Foods to take a break from (optional)
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        Linked to meal logging as a gentle mindful reminder — never blocks or shames members.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      id="challenge-paused-food"
+                      placeholder="Filter foods from catalog..."
+                      value={pausedInput}
+                      onChange={(e) => setPausedInput(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowCreateFoodModal(true)}
+                      className="shrink-0"
+                    >
+                      <Plus className="mr-1 h-4 w-4" />
+                      Create food
+                    </Button>
+                  </div>
+
+                  {form.pausedFoods.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {form.pausedFoods.map((item) => (
+                        <span
+                          key={item}
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-800 dark:text-amber-200"
+                        >
+                          {item}
                           <button
-                            key={food.FoodID}
                             type="button"
-                            onClick={() => (isSelected ? removePausedFood(food.name) : addPausedFood(food.name))}
-                            className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${isSelected
+                            onClick={() => removePausedFood(item)}
+                            className="rounded-full p-0.5 hover:bg-amber-500/20"
+                            aria-label={`Remove ${item}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Choose from catalog foods
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {catalogFoods
+                        .filter((food) =>
+                          !pausedInput.trim() ||
+                          food.name.toLowerCase().includes(pausedInput.trim().toLowerCase())
+                        )
+                        .slice(0, 18)
+                        .map((food) => {
+                          const isSelected = form.pausedFoods.some(
+                            (item) => item.toLowerCase() === food.name.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={food.FoodID}
+                              type="button"
+                              onClick={() => (isSelected ? removePausedFood(food.name) : addPausedFood(food.name))}
+                              className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${isSelected
                                 ? 'border-amber-500/40 bg-amber-500/15 font-medium text-amber-800 dark:text-amber-200'
                                 : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                              }`}
-                          >
-                            {isSelected ? '✓ ' : '+ '}
-                            {food.name}
-                          </button>
-                        );
-                      })}
-                    <button
-                      type="button"
-                      onClick={() => setShowCreateFoodModal(true)}
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
-                    >
-                      <Plus className="h-3 w-3" />
-                      Create food
-                    </button>
+                                }`}
+                            >
+                              {isSelected ? '✓ ' : '+ '}
+                              {food.name}
+                            </button>
+                          );
+                        })}
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateFoodModal(true)}
+                        className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Create food
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="md:col-span-2 flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={resetChallengeForm} disabled={submittingChallenge}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={submittingChallenge} className="bg-primary text-primary-foreground hover:bg-primary/90">
-                  {submittingChallenge
-                    ? editingChallengeId !== null ? 'Saving...' : 'Creating...'
-                    : editingChallengeId !== null ? 'Save changes' : 'Create'}
-                </Button>
-              </div>
-            </form>
+                <div className="md:col-span-2 flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={resetChallengeForm} disabled={submittingChallenge}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={submittingChallenge} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                    {submittingChallenge
+                      ? editingChallengeId !== null ? 'Saving...' : 'Creating...'
+                      : editingChallengeId !== null ? 'Save changes' : 'Create'}
+                  </Button>
+                </div>
+              </form>
             </div>
           </div>
         </div>,
@@ -579,7 +590,13 @@ export default function GroupChallengesPage() {
             );
 
           return (
-            <Card key={challenge.ChallengeID} className={status === 'finished' ? 'opacity-90' : ''}>
+            <Card
+              key={challenge.ChallengeID}
+              id={`challenge-${challenge.ChallengeID}`}
+              className={`scroll-mt-24 ${status === 'finished' ? 'opacity-90' : ''} ${
+                focusedChallengeId === challenge.ChallengeID ? 'border-primary/40 ring-1 ring-primary/20' : ''
+              }`}
+            >
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -664,19 +681,6 @@ export default function GroupChallengesPage() {
                       </span>
                     )}
                   </div>
-                  <div className="relative h-3 rounded bg-muted overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-300 ${goalReached ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-primary'}`}
-                      style={{ width: `${Math.min(100, pct)}%` }}
-                    />
-                    {targetPct < 100 && (
-                      <div
-                        title={`Target goal: ${targetPct}%`}
-                        className="absolute top-0 bottom-0 w-0.5 bg-foreground/60"
-                        style={{ left: `${targetPct}%` }}
-                      />
-                    )}
-                  </div>
                   <p className="text-xs text-muted-foreground">
                     {status === 'upcoming' ? (
                       <>Starts on <strong className="text-foreground">{formatYMDDisplay(challenge.startDate.slice(0, 10))}</strong> · Complete {targetPct < 100 ? 'at least ' : ''}<strong className="text-foreground">{targetPct}%</strong> to earn the badge.</>
@@ -694,14 +698,25 @@ export default function GroupChallengesPage() {
                   </p>
                 </div>
 
+                {status !== 'upcoming' && (
+                  <ChallengeRaceTrack
+                    ranking={rows}
+                    currentProfileId={profileId}
+                    totalDays={userProgress?.totalDays ?? rows[0]?.totalDays ?? 1}
+                    targetPercentage={targetPct}
+                    myCompletedDays={userProgress?.completedDays ?? 0}
+                    myPercentage={pct}
+                  />
+                )}
+
                 {status === 'active' ? (
                   <ChallengeCheckInStatus
                     isAutoTracked={isAutoTrackedChallenge(challenge)}
                     todayCompleted={Boolean(userProgress?.todayCompleted)}
+                    todayPausedFoodLogged={Boolean(userProgress?.todayPausedFoodLogged)}
                     onCheckIn={() => toggleToday(challenge)}
                     loading={markingChallengeId === challenge.ChallengeID}
                     actionLabel="Log progress today"
-                    autoHint="Auto-tracked · Log a meal without paused foods"
                   />
                 ) : status === 'upcoming' ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
@@ -748,9 +763,8 @@ export default function GroupChallengesPage() {
                         return (
                           <div
                             key={row.profileId}
-                            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm ${
-                              isMe ? 'border-primary/35 bg-primary/5' : 'border-border/70 bg-background/60'
-                            }`}
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm ${isMe ? 'border-primary/35 bg-primary/5' : 'border-border/70 bg-background/60'
+                              }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               {rank === 1 && row.completedDays > 0 ? (
@@ -812,6 +826,35 @@ export default function GroupChallengesPage() {
           );
         };
 
+        const focusedChallenge = focusedChallengeId
+          ? challenges.find((c) => c.ChallengeID === focusedChallengeId) ?? null
+          : null;
+
+        if (focusedChallenge) {
+          return (
+            <div className="space-y-4">
+              {challenges.length > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    Showing challenge details for{' '}
+                    <strong className="text-foreground">{focusedChallenge.name}</strong>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => router.replace(`/protected/groups/${groupId}/challenges`)}
+                    className="h-7 rounded-lg px-2.5 text-xs font-semibold"
+                  >
+                    View all challenges ({challenges.length})
+                  </Button>
+                </div>
+              )}
+              {renderChallengeCard(focusedChallenge)}
+            </div>
+          );
+        }
+
         const activeOrUpcoming = challenges.filter((c) => (progress[c.ChallengeID]?.status ?? getFallbackStatus(c, todayYmd)) !== 'finished');
         const finishedChallenges = challenges.filter((c) => (progress[c.ChallengeID]?.status ?? getFallbackStatus(c, todayYmd)) === 'finished');
 
@@ -860,5 +903,13 @@ export default function GroupChallengesPage() {
           document.body
         )}
     </div>
+  );
+}
+
+export default function GroupChallengesPage() {
+  return (
+    <Suspense fallback={<div className="container mx-auto p-6">Loading challenges...</div>}>
+      <GroupChallengesPageContent />
+    </Suspense>
   );
 }

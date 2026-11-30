@@ -34,6 +34,7 @@ export interface ChallengeProgress {
   completedDays: number;
   completedDates: string[];
   todayCompleted: boolean;
+  todayPausedFoodLogged?: boolean;
   streak: number;
   totalDays: number;
   percentage: number;
@@ -68,7 +69,7 @@ export interface WeeklyMenuEntry {
     MealID: number;
     name: string;
     description: string | null;
-    mealFoods: Array<{ quantity: number; food: { kCal: number } }>;
+    mealFoods: Array<{ quantity: number; food: { FoodID?: number; name?: string; kCal: number } }>;
   } | null;
   proposals: MenuProposal[];
 }

@@ -59,9 +59,13 @@ export function AuthFetchInterceptor() {
         ).toUpperCase();
         const response = await originalFetch(input, { ...init, headers });
 
-        if (method === 'POST' && response.ok) {
+        const isChallengeMutation =
+          (method === 'PUT' || method === 'DELETE') &&
+          /\/challenges\/\d+\/?$/.test(url.slice(apiPrefix.length).split('?')[0]);
+
+        if (response.ok && (method === 'POST' || isChallengeMutation)) {
           const path = url.slice(apiPrefix.length).split('?')[0];
-          if (NOTIFYING_POST_PATTERNS.some((re) => re.test(path))) {
+          if (isChallengeMutation || NOTIFYING_POST_PATTERNS.some((re) => re.test(path))) {
             triggerInboxNotificationsRefresh();
           }
         }

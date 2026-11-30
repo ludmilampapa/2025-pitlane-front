@@ -10,6 +10,8 @@ export type InboxNotificationType =
   | 'group_invitation'
   | 'badge_unlocked'
   | 'challenge_created'
+  | 'challenge_updated'
+  | 'challenge_deleted'
   | 'consumption_logged'
   | 'meal_created'
   | 'food_created';
@@ -195,22 +197,34 @@ export function useInboxNotifications() {
   }, [fetchNotifications, profileId]);
 
   const markAsRead = useCallback((id: string) => {
-    setReadIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      saveReadIds(next);
-      return next;
-    });
+    const next = loadReadIds();
+    if (next.has(id)) {
+      setReadIds((prev) => (prev.has(id) ? prev : new Set(next)));
+      return;
+    }
+    next.add(id);
+    setReadIds(next);
+    saveReadIds(next);
   }, []);
 
   const markAllAsRead = useCallback(() => {
-    setReadIds((prev) => {
-      const next = new Set(prev);
-      notifications.forEach((n) => next.add(n.id));
-      saveReadIds(next);
-      return next;
+    const next = loadReadIds();
+    let changed = false;
+    notifications.forEach((n) => {
+      if (!next.has(n.id)) {
+        next.add(n.id);
+        changed = true;
+      }
     });
+    if (!changed) {
+      setReadIds((prev) => {
+        const allPresent = notifications.every((n) => prev.has(n.id));
+        return allPresent ? prev : new Set(next);
+      });
+      return;
+    }
+    setReadIds(next);
+    saveReadIds(next);
   }, [notifications]);
 
   const unreadCount = useMemo(
