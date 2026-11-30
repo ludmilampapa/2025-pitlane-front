@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Coffee,
@@ -14,11 +15,24 @@ import {
   Moon,
   Plus,
   Sun,
+  Utensils,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { API_BASE_URL } from '@/lib/config/api';
 import { addDaysYMD, formatLocalYMD, getMondayYMD, useWeeklyMenu } from '@/lib/hooks/useWeeklyMenu';
 import { formatYMDDisplay } from '@/lib/utils/timezone';
-import { DAY_LABELS, formatWeekRangeLabel, getEntryCalories, indexEntriesBySlot } from '@/lib/utils/weeklyMenu';
+import {
+  DAY_LABELS,
+  findLoggedConsumptionForSlot,
+  formatWeekRangeLabel,
+  getEntryCalories,
+  getLoggedDishName,
+  indexEntriesBySlot,
+  menuEntryMealToMeal,
+  type TodayConsumptionSummary,
+} from '@/lib/utils/weeklyMenu';
+import { useCalorieProgressRefresh } from '@/lib/contexts/CalorieProgressContext';
+import { openRegisterMealModal } from '@/components/common/navbar-register-meal-button';
 import type { DashboardGroup } from '@/components/groups/DashboardGroupsSection';
 
 interface HomeWeeklyMenuCardProps {
@@ -44,6 +58,29 @@ export function HomeWeeklyMenuCard({
   const todayYMD = useMemo(() => formatLocalYMD(new Date()), []);
   const currentMondayYMD = useMemo(() => getMondayYMD(new Date()), []);
   const [selectedDayYMD, setSelectedDayYMD] = useState<string>(todayYMD);
+  const [todayConsumptions, setTodayConsumptions] = useState<TodayConsumptionSummary[]>([]);
+
+  const loadTodayConsumptions = useCallback(async () => {
+    if (!profileId) return;
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/consumptions/user/${profileId}?startDate=${todayYMD}&endDate=${todayYMD}`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as TodayConsumptionSummary[];
+        setTodayConsumptions(Array.isArray(data) ? data : []);
+      }
+    } catch {
+      // Non-blocking lookup
+    }
+  }, [profileId, todayYMD]);
+
+  useEffect(() => {
+    void loadTodayConsumptions();
+  }, [loadTodayConsumptions]);
+
+  useCalorieProgressRefresh(loadTodayConsumptions);
 
   useEffect(() => {
     if (groups.length > 0 && !groups.some((g) => g.GroupID === selectedGroupId)) {
@@ -82,6 +119,7 @@ export function HomeWeeklyMenuCard({
   }, [menu.weekStart, todayYMD]);
 
   const isSelectedDayPast = selectedDayYMD < todayYMD;
+  const isSelectedDayToday = selectedDayYMD === todayYMD;
 
   useEffect(() => {
     if (!weekDays.some((d) => d.ymd === selectedDayYMD)) {
@@ -251,12 +289,16 @@ export function HomeWeeklyMenuCard({
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {selectedDayDisplay}
                 </p>
-                {isSelectedDayPast && (
+                {isSelectedDayPast ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <Lock className="h-2.5 w-2.5" />
                     Past · Read-only
                   </span>
-                )}
+                ) : isSelectedDayToday ? (
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Tap a button below to log in History
+                  </span>
+                ) : null}
               </div>
 
               {menu.loading ? (
@@ -271,58 +313,143 @@ export function HomeWeeklyMenuCard({
                     const entry = entryMap.get(`${selectedDayYMD}_${key}`);
                     const dishName = entry?.meal?.name || entry?.customMeal || null;
                     const kcal = getEntryCalories(entry);
+                    const loggedToday = isSelectedDayToday
+                      ? findLoggedConsumptionForSlot(todayConsumptions, label, entry?.mealId)
+                      : null;
+                    const loggedDishName = loggedToday ? getLoggedDishName(loggedToday) : null;
 
                     return (
                       <div
                         key={key}
-                        className={`flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5 ${
-                          isSelectedDayPast ? 'bg-muted/30 opacity-75' : 'bg-background'
+                        className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
+                          loggedToday
+                            ? 'border-primary/35 bg-primary/5'
+                            : isSelectedDayPast
+                              ? 'border-border bg-muted/30 opacity-75'
+                              : 'border-border bg-background'
                         }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${accent}`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              {label}
-                            </p>
-                            <p
-                              className={`truncate text-sm font-semibold ${dishName ? 'text-foreground' : 'text-muted-foreground/70 italic'
-                                }`}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${accent}`}
                             >
-                              {dishName || (isSelectedDayPast ? 'Not planned' : 'Not planned yet')}
-                            </p>
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                {label}
+                              </p>
+                              <p
+                                className={`truncate text-sm font-semibold ${
+                                  dishName ? 'text-foreground' : 'text-muted-foreground/70 italic'
+                                }`}
+                              >
+                                {dishName || (isSelectedDayPast ? 'Not planned' : 'Not planned yet')}
+                              </p>
+                              {loggedToday && loggedDishName && (
+                                <p className="mt-0.5 truncate text-[11px] font-medium text-primary">
+                                  Logged in History: {loggedDishName}
+                                  {loggedToday.totalKcal ? ` · ${loggedToday.totalKcal} kcal` : ''}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {loggedToday ? (
+                              <Link
+                                href="/protected/history"
+                                title="View in History"
+                                className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/25"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Logged
+                              </Link>
+                            ) : kcal > 0 ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                <Flame className="h-3 w-3" />
+                                {kcal} kcal
+                              </span>
+                            ) : !isSelectedDayToday && !dishName && activeGroupId && isGroupAdmin ? (
+                              isSelectedDayPast ? (
+                                <span
+                                  aria-disabled="true"
+                                  title="Past days cannot be planned"
+                                  className="inline-flex cursor-not-allowed items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground opacity-70"
+                                >
+                                  <Lock className="h-3 w-3" />
+                                  {label}
+                                </span>
+                              ) : (
+                                <Link
+                                  href={`/protected/groups/${activeGroupId}/menu`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                  {label}
+                                </Link>
+                              )
+                            ) : null}
                           </div>
                         </div>
 
-                        {kcal > 0 ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                            <Flame className="h-3 w-3" />
-                            {kcal} kcal
-                          </span>
-                        ) : !dishName && activeGroupId && isGroupAdmin ? (
-                          isSelectedDayPast ? (
-                            <span
-                              aria-disabled="true"
-                              title="Past days cannot be planned"
-                              className="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground opacity-70"
-                            >
-                              <Lock className="h-3 w-3" />
-                              {label}
-                            </span>
-                          ) : (
-                            <Link
-                              href={`/protected/groups/${activeGroupId}/menu`}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-                            >
-                              <Plus className="h-3 w-3" />
-                              {label}
-                            </Link>
-                          )
-                        ) : null}
+                        {/* Daily logging controls for TODAY (always opens customizable portions & ingredients) */}
+                        {isSelectedDayToday && !loggedToday && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+                            {entry?.mealId ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() =>
+                                    openRegisterMealModal({
+                                      momentLabel: label,
+                                      initialMealId: entry.mealId ?? undefined,
+                                      initialMeal: menuEntryMealToMeal(entry),
+                                    })
+                                  }
+                                  className="h-7 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                                >
+                                  <Check className="mr-1 h-3.5 w-3.5" />
+                                  Ate this
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openRegisterMealModal({ momentLabel: label })}
+                                  className="h-7 rounded-lg border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                                >
+                                  <Utensils className="mr-1 h-3 w-3 text-muted-foreground" />
+                                  Ate something else
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openRegisterMealModal({ momentLabel: label })}
+                                  className="h-7 rounded-lg border-primary/40 bg-primary/5 px-2.5 text-xs font-semibold text-primary hover:bg-primary/15"
+                                >
+                                  <Utensils className="mr-1 h-3 w-3" />
+                                  Log what I ate
+                                </Button>
+                                {activeGroupId && isGroupAdmin && (
+                                  <Link
+                                    href={`/protected/groups/${activeGroupId}/menu`}
+                                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                    Plan {label}
+                                  </Link>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}

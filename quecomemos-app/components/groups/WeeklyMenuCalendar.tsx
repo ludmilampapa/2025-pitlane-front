@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import {
   CalendarDays,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   Coffee,
   Flame,
+  HeartHandshake,
   Lock,
   MessageSquare,
   Moon,
@@ -30,16 +32,26 @@ import { addDaysYMD, formatLocalYMD, getMondayYMD } from '@/lib/hooks/useWeeklyM
 import { formatYMDDisplay } from '@/lib/utils/timezone';
 import {
   DAY_LABELS,
+  findLoggedConsumptionForSlot,
   formatWeekRangeLabel,
   getEntryCalories,
+  getLoggedDishName,
   getMealCalories,
   indexEntriesBySlot,
+  menuEntryMealToMeal,
+  type TodayConsumptionSummary,
 } from '@/lib/utils/weeklyMenu';
 import { GroupChallengesService } from '@/lib/services/GroupChallengesService';
-import { useCalorieProgressContext } from '@/lib/contexts/CalorieProgressContext';
+import { useCalorieProgressRefresh } from '@/lib/contexts/CalorieProgressContext';
+import { openRegisterMealModal } from '@/components/common/navbar-register-meal-button';
+import { matchPausedFoodsForMeal } from '@/lib/utils/challengeRules';
 import { Leaf } from 'lucide-react';
 import type { RestrictionItem } from '@/lib/utils/dietaryCompatibility';
-import type { MenuProposal, WeeklyMenuEntry } from '@/lib/types/groupChallenges';
+import type {
+  ActivePausedChallenge,
+  MenuProposal,
+  WeeklyMenuEntry,
+} from '@/lib/types/groupChallenges';
 import type { Meal } from '@/lib/contexts/MealsContext';
 
 export type CalendarMoment = 'breakfast' | 'lunch' | 'dinner';
@@ -118,9 +130,36 @@ export function WeeklyMenuCalendar({
   mode = 'manage',
   onOpenManagePage,
 }: WeeklyMenuCalendarProps) {
-  const { triggerRefresh: triggerCalorieRefresh } = useCalorieProgressContext();
   const todayYMD = useMemo(() => formatLocalYMD(new Date()), []);
   const currentMondayYMD = useMemo(() => getMondayYMD(new Date()), []);
+  const [todayConsumptions, setTodayConsumptions] = useState<TodayConsumptionSummary[]>([]);
+  const [activePausedChallenges, setActivePausedChallenges] = useState<ActivePausedChallenge[]>([]);
+
+  const loadTodayConsumptions = useCallback(async () => {
+    if (!profileId) return;
+    try {
+      const [consRes, pausedList] = await Promise.all([
+        fetch(
+          `${API_BASE_URL}/consumptions/user/${profileId}?startDate=${todayYMD}&endDate=${todayYMD}`,
+          { cache: 'no-store' }
+        ).catch(() => null),
+        GroupChallengesService.getActivePausedChallenges(todayYMD).catch(() => []),
+      ]);
+      if (consRes && consRes.ok) {
+        const data = (await consRes.json()) as TodayConsumptionSummary[];
+        setTodayConsumptions(Array.isArray(data) ? data : []);
+      }
+      setActivePausedChallenges(Array.isArray(pausedList) ? pausedList : []);
+    } catch {
+      // Non-blocking lookup
+    }
+  }, [profileId, todayYMD]);
+
+  useEffect(() => {
+    void loadTodayConsumptions();
+  }, [loadTodayConsumptions]);
+
+  useCalorieProgressRefresh(loadTodayConsumptions);
 
   const [selectedSlot, setSelectedSlot] = useState<SelectedSlot | null>(null);
   const [saving, setSaving] = useState(false);
@@ -190,6 +229,10 @@ export function WeeklyMenuCalendar({
     if (mode !== 'manage' || day.isPast) return;
     const existing = entryMap.get(`${day.dateKey}_${momentMeta.key}`);
     if (!isAdmin && !existing) {
+      if (day.isToday) {
+        openRegisterMealModal({ momentLabel: momentMeta.label });
+        return;
+      }
       toast.info('Slot not scheduled yet', {
         description: 'A group admin can assign a dish to this slot first.',
       });
@@ -388,7 +431,7 @@ export function WeeklyMenuCalendar({
     }
   };
 
-  const handleLogConsumption = async () => {
+  const handleLogConsumption = () => {
     if (!selectedSlot || selectedSlot.dateKey !== todayYMD) {
       toast.info('Meals from the weekly menu can only be logged on their scheduled day.');
       return;
@@ -397,29 +440,11 @@ export function WeeklyMenuCalendar({
       toast.info('Only catalog dishes with nutritional data can be logged directly.');
       return;
     }
-    setSaving(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/consumptions/individual`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          profileId,
-          name: `${activeEntry.meal?.name || 'Planned Meal'} (${selectedSlot?.momentLabel})`,
-          description: `Logged from group weekly menu`,
-          meals: [{ mealId: activeEntry.mealId, quantity: 1 }],
-        }),
-      });
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error || 'Could not log consumption');
-      }
-      toast.success('Meal logged to your history!');
-      triggerCalorieRefresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not log consumption');
-    } finally {
-      setSaving(false);
-    }
+    const momentLabel = selectedSlot.momentLabel;
+    const initialMealId = activeEntry.mealId;
+    const initialMeal = menuEntryMealToMeal(activeEntry);
+    setSelectedSlot(null);
+    openRegisterMealModal({ momentLabel, initialMealId, initialMeal });
   };
 
   const pendingTotal = useMemo(
@@ -689,9 +714,18 @@ export function WeeklyMenuCalendar({
                         const pendingCount =
                           entry?.proposals?.filter((p) => p.status === 'pending').length || 0;
                         const isPastDay = day.isPast;
+                        const loggedToday = day.isToday
+                          ? findLoggedConsumptionForSlot(
+                              todayConsumptions,
+                              momentMeta.label,
+                              entry?.mealId
+                            )
+                          : null;
                         const canEditCell = mode === 'manage' && isAdmin && !isPastDay;
                         const isInteractive =
-                          mode === 'manage' && !isPastDay && (isAdmin || Boolean(entry));
+                          mode === 'manage' &&
+                          !isPastDay &&
+                          (isAdmin || Boolean(entry) || day.isToday);
                         const isDragOver = !isPastDay && dragOverCell === cellKey;
                         const isCellSaving = savingCell === cellKey;
 
@@ -779,7 +813,12 @@ export function WeeklyMenuCalendar({
                                 </div>
 
                                 <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
-                                  {kcal > 0 ? (
+                                  {loggedToday ? (
+                                    <span className="inline-flex items-center gap-0.5 rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                      <Check className="h-2.5 w-2.5" />
+                                      Logged
+                                    </span>
+                                  ) : kcal > 0 ? (
                                     <span className="inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                                       <Flame className="h-2.5 w-2.5" />
                                       {kcal} kcal
@@ -803,10 +842,20 @@ export function WeeklyMenuCalendar({
                               </>
                             ) : (
                               <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/60 bg-muted/15 p-2 text-center">
-                                {canEditCell ? (
+                                {loggedToday ? (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                    <Check className="h-2.5 w-2.5" />
+                                    Logged
+                                  </span>
+                                ) : canEditCell ? (
                                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-primary">
                                     <Plus className="h-3 w-3" />
                                     Add
+                                  </span>
+                                ) : day.isToday && mode === 'manage' ? (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                                    <Utensils className="h-3 w-3" />
+                                    Log meal
                                   </span>
                                 ) : (
                                   <span className="text-[11px] text-muted-foreground">—</span>
@@ -906,31 +955,106 @@ export function WeeklyMenuCalendar({
                       )}
                     </div>
 
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {activeEntry.mealId && selectedSlot.dateKey === todayYMD && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={handleLogConsumption}
-                          disabled={saving}
-                          className="rounded-xl bg-card text-xs"
-                        >
-                          <Utensils className="mr-1.5 h-3.5 w-3.5 text-primary" />
-                          Log Meal to My History
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setShowProposalBox((v) => !v)}
-                        className="rounded-xl bg-card text-xs"
-                      >
-                        <MessageSquare className="mr-1.5 h-3.5 w-3.5 text-secondary" />
-                        {showProposalBox ? 'Hide Proposal Form' : 'Propose Alternative'}
-                      </Button>
-                    </div>
+                    {(() => {
+                      const loggedForSelected =
+                        selectedSlot.dateKey === todayYMD
+                          ? findLoggedConsumptionForSlot(
+                              todayConsumptions,
+                              selectedSlot.momentLabel,
+                              activeEntry.mealId
+                            )
+                          : null;
+                      const modalPausedWarnings =
+                        selectedSlot.dateKey === todayYMD && !loggedForSelected && activeEntry.meal
+                          ? activePausedChallenges
+                              .map((ch) => ({
+                                challengeName: ch.name,
+                                matchedFoods: matchPausedFoodsForMeal(
+                                  activeEntry.meal,
+                                  ch.pausedFoods
+                                ),
+                              }))
+                              .filter((w) => w.matchedFoods.length > 0)
+                          : [];
+                      return (
+                        <div className="mt-3 space-y-2">
+                          {loggedForSelected && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">
+                              <span className="inline-flex items-center gap-1.5 font-semibold">
+                                <Check className="h-3.5 w-3.5 shrink-0" />
+                                Logged in History: {getLoggedDishName(loggedForSelected)}
+                              </span>
+                              <Link
+                                href="/protected/history"
+                                onClick={closeSlotModal}
+                                className="font-semibold underline hover:opacity-80"
+                              >
+                                View History
+                              </Link>
+                            </div>
+                          )}
+
+                          {modalPausedWarnings.length > 0 && (
+                            <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                              <HeartHandshake className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              <p className="leading-snug">
+                                <strong>Mindful check-in:</strong> this dish matches paused{' '}
+                                {modalPausedWarnings
+                                  .map(
+                                    (w) => `${w.matchedFoods.join(', ')} (${w.challengeName})`
+                                  )
+                                  .join('; ')}
+                                . Logging it will mark today&apos;s challenge incomplete.
+                              </p>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap gap-2">
+                            {activeEntry.mealId &&
+                              selectedSlot.dateKey === todayYMD &&
+                              !loggedForSelected && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleLogConsumption}
+                                  disabled={saving}
+                                  className="rounded-xl bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                                >
+                                  <Check className="mr-1.5 h-3.5 w-3.5" />
+                                  Ate this (Log to History)
+                                </Button>
+                              )}
+                            {selectedSlot.dateKey === todayYMD && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={saving}
+                                onClick={() => {
+                                  const momentLabel = selectedSlot.momentLabel;
+                                  setSelectedSlot(null);
+                                  openRegisterMealModal({ momentLabel });
+                                }}
+                                className="rounded-xl bg-card text-xs"
+                              >
+                                <Utensils className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                                Ate something else
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setShowProposalBox((v) => !v)}
+                              className="rounded-xl bg-card text-xs"
+                            >
+                              <MessageSquare className="mr-1.5 h-3.5 w-3.5 text-secondary" />
+                              {showProposalBox ? 'Hide Proposal Form' : 'Propose Alternative'}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 

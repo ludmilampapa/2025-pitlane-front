@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  Award,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -13,24 +12,17 @@ import {
   Flame,
   HeartHandshake,
   Loader2,
-  Medal,
-  Target,
   Trophy,
-  Users,
   Utensils,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { API_BASE_URL } from '@/lib/config/api';
 import { addDaysYMD, formatLocalYMD, getMondayYMD } from '@/lib/hooks/useWeeklyMenu';
 import { formatYMDDisplay } from '@/lib/utils/timezone';
-import { useUserBadges } from '@/lib/hooks/useUserBadges';
-import { usePrimaryBadge } from '@/lib/hooks/usePrimaryBadge';
 import { useCalorieProgressRefresh } from '@/lib/contexts/CalorieProgressContext';
-import { PrimaryBadgeDisplay } from '@/components/profile/PrimaryBadgeDisplay';
-import { BadgeSelectionModal } from '@/components/profile/BadgeSelectionModal';
 import { ChallengeCheckInStatus } from '@/components/challenges/ChallengeCheckInStatus';
+import { ChallengeRaceTrack } from '@/components/challenges/ChallengeRaceTrack';
 import { triggerBadgeCheck } from '@/components/common/BadgeUnlockWatcher';
 import { isAutoTrackedChallenge } from '@/lib/utils/challengeRules';
 import type {
@@ -84,11 +76,6 @@ export function GamificationHub({
   sharedGroups,
   sharedGroupsLoading = false,
 }: GamificationHubProps) {
-  const { badges, loading: loadingBadges } = useUserBadges(profileId);
-  const { primaryBadge, refetch: refetchPrimaryBadge } = usePrimaryBadge(profileId);
-
-  const [isBadgeModalOpen, setIsBadgeModalOpen] = useState(false);
-
   const [activeItems, setActiveItems] = useState<ActiveChallengeItem[]>([]);
   const [upcomingItems, setUpcomingItems] = useState<UpcomingChallengeItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -252,11 +239,8 @@ export function GamificationHub({
 
   const streak = currentItem?.progress?.streak ?? 0;
   const todayCompleted = currentItem?.progress?.todayCompleted ?? false;
+  const todayPausedFoodLogged = currentItem?.progress?.todayPausedFoodLogged ?? false;
   const completedDateSet = new Set(currentItem?.progress?.completedDates ?? []);
-
-  const myRankIdx = currentItem?.ranking.findIndex((r) => r.profileId === profileId) ?? -1;
-  const myRank = myRankIdx >= 0 ? myRankIdx + 1 : null;
-  const leader = currentItem?.ranking[0] ?? null;
 
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6">
@@ -267,21 +251,9 @@ export function GamificationHub({
             <Trophy className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-foreground sm:text-lg">
-                Group Challenges
-              </h2>
-              {primaryBadge && (
-                <button
-                  type="button"
-                  onClick={() => setIsBadgeModalOpen(true)}
-                  title="Change equipped badge"
-                  className="transition-opacity hover:opacity-80"
-                >
-                  <PrimaryBadgeDisplay profileId={profileId} showName size="sm" />
-                </button>
-              )}
-            </div>
+            <h2 className="text-base font-bold text-foreground sm:text-lg">
+              Group Challenges
+            </h2>
             <p className="text-xs text-muted-foreground">
               {currentItem
                 ? 'Track your shared challenge streak and group progress.'
@@ -295,11 +267,10 @@ export function GamificationHub({
         <div className="flex flex-wrap items-center gap-2">
           {currentItem ? (
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-                todayCompleted
-                  ? 'border-primary/40 bg-primary/15 text-primary'
-                  : 'border-border bg-background text-foreground'
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${todayCompleted
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-background text-foreground'
+                }`}
             >
               <Flame
                 className={`h-3.5 w-3.5 ${streak > 0 ? 'text-secondary' : 'text-muted-foreground'}`}
@@ -314,16 +285,6 @@ export function GamificationHub({
               {upcomingItems.length} upcoming
             </span>
           ) : null}
-
-          <Link
-            href="/protected/history"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            <Award className="h-3.5 w-3.5 text-primary" />
-            <span>
-              {loadingBadges ? '...' : `${badges.length} ${badges.length === 1 ? 'badge' : 'badges'}`}
-            </span>
-          </Link>
         </div>
       </div>
 
@@ -336,8 +297,8 @@ export function GamificationHub({
           </div>
         ) : currentItem ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
                 {(() => {
                   const pct = Math.min(100, Math.max(0, currentItem.progress?.percentage ?? 0));
                   const radius = 20;
@@ -377,7 +338,7 @@ export function GamificationHub({
                     </div>
                   );
                 })()}
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Goal: {currentItem.progress?.targetPercentage ?? currentItem.challenge.targetPercentage ?? 100}% · {currentItem.groupName}
                   </p>
@@ -387,16 +348,16 @@ export function GamificationHub({
                   {currentItem.challenge.description && (
                     <p className="text-xs text-muted-foreground">{currentItem.challenge.description}</p>
                   )}
-                  <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                  <p className="mt-1 flex items-start gap-1.5 text-xs font-medium text-primary">
                     {isAutoTrackedChallenge(currentItem.challenge) ? (
                       <>
-                        <Utensils className="h-3.5 w-3.5 shrink-0" />
-                        Log your meals to track whether you completed this challenge.
+                        <Utensils className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>Log your meals to track whether you completed this challenge.</span>
                       </>
                     ) : (
                       <>
-                        <Flame className="h-3.5 w-3.5 shrink-0" />
-                        Check in daily below to keep your streak going.
+                        <Flame className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>Check in daily below to keep your streak going.</span>
                       </>
                     )}
                   </p>
@@ -404,7 +365,7 @@ export function GamificationHub({
               </div>
 
               {activeItems.length > 1 && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
@@ -443,21 +404,19 @@ export function GamificationHub({
                 return (
                   <div key={day.iso} className="flex flex-col items-center gap-1.5">
                     <span
-                      className={`text-[11px] font-semibold ${
-                        day.isToday ? 'text-primary' : 'text-muted-foreground'
-                      }`}
+                      className={`text-[11px] font-semibold ${day.isToday ? 'text-primary' : 'text-muted-foreground'
+                        }`}
                     >
                       {day.label}
                     </span>
                     <div
                       title={day.iso}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold transition-all ${
-                        done
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : day.isToday
-                            ? 'border-2 border-secondary bg-secondary/15 text-secondary'
-                            : 'border-border bg-muted/60 text-muted-foreground'
-                      }`}
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold transition-all ${done
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : day.isToday
+                          ? 'border-2 border-secondary bg-secondary/15 text-secondary'
+                          : 'border-border bg-muted/60 text-muted-foreground'
+                        }`}
                     >
                       {done ? (
                         <Check className="h-4 w-4" />
@@ -472,122 +431,38 @@ export function GamificationHub({
               })}
             </div>
 
-            {/* Personal + Teammates progress breakdown */}
-            {(() => {
-              const myCompleted = currentItem.progress?.completedDays ?? 0;
-              const myTotal = currentItem.progress?.totalDays ?? 0;
-              const myPct = currentItem.progress?.percentage ?? 0;
-              const sortedRanking = [...currentItem.ranking].sort((a, b) => {
-                if (b.percentage !== a.percentage) return b.percentage - a.percentage;
-                if (b.completedDays !== a.completedDays) return b.completedDays - a.completedDays;
-                return a.username.localeCompare(b.username);
-              });
-              const ranks: number[] = [];
-              for (let i = 0; i < sortedRanking.length; i++) {
-                if (i === 0) {
-                  ranks.push(1);
-                } else {
-                  const prev = sortedRanking[i - 1];
-                  const curr = sortedRanking[i];
-                  const same =
-                    curr.percentage === prev.percentage &&
-                    curr.completedDays === prev.completedDays;
-                  ranks.push(same ? ranks[i - 1] : i + 1);
-                }
+            {/* Live Race Track (Personal + Teammates) */}
+            <ChallengeRaceTrack
+              ranking={currentItem.ranking}
+              currentProfileId={profileId}
+              totalDays={currentItem.progress?.totalDays ?? 1}
+              targetPercentage={
+                currentItem.progress?.targetPercentage ??
+                currentItem.challenge.targetPercentage ??
+                100
               }
-              const teammates = sortedRanking
-                .map((row, idx) => ({
-                  ...row,
-                  rank: ranks[idx],
-                  tied: ranks.filter((r) => r === ranks[idx]).length > 1,
-                }))
-                .filter((row) => row.profileId !== profileId);
+              myCompletedDays={currentItem.progress?.completedDays ?? 0}
+              myPercentage={currentItem.progress?.percentage ?? 0}
+              compact
+            />
 
-              return (
-                <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-                        <Target className="h-3.5 w-3.5 text-primary" />
-                        Your progress
-                      </span>
-                      <span className="font-bold tabular-nums text-primary">
-                        {myCompleted} / {myTotal} days ({myPct}%)
-                      </span>
-                    </div>
-                    <Progress value={Math.min(100, myPct)} className="h-2" />
-                  </div>
-
-                  {teammates.length > 0 && (
-                    <div className="space-y-2 border-t border-border/70 pt-2.5">
-                      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Users className="h-3.5 w-3.5" />
-                          Teammates ({teammates.length})
-                        </span>
-                        <span>Completed</span>
-                      </div>
-                      <div className="max-h-36 space-y-2 overflow-y-auto pr-1">
-                        {teammates.map((member) => (
-                          <div key={member.profileId} className="space-y-1">
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
-                                {member.rank === 1 && member.completedDays > 0 ? (
-                                  <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                                ) : member.rank === 2 && member.completedDays > 0 ? (
-                                  <Medal className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                                ) : member.rank === 3 && member.completedDays > 0 ? (
-                                  <Medal className="h-3.5 w-3.5 shrink-0 text-orange-500" />
-                                ) : (
-                                  <span className="w-3.5 shrink-0 text-center text-[11px] text-muted-foreground">
-                                    #{member.rank}
-                                  </span>
-                                )}
-                                <span className="truncate">{member.username || 'Member'}</span>
-                                {member.tied && member.rank <= 3 && member.completedDays > 0 && (
-                                  <span className="rounded bg-muted px-1 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                                    Tied
-                                  </span>
-                                )}
-                              </span>
-                              <span className="shrink-0 tabular-nums text-muted-foreground">
-                                {member.completedDays}/{member.totalDays}d ({member.percentage}%)
-                              </span>
-                            </div>
-                            <Progress value={Math.min(100, member.percentage)} className="h-1.5" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* Mini leaderboard + action */}
+            {/* Action bar */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Trophy className="h-4 w-4 shrink-0 text-secondary" />
-                {myRank ? (
-                  <span>
-                    Ranked <strong className="text-foreground">#{myRank}</strong> of{' '}
-                    {currentItem.ranking.length}
-                    {myRank > 1 && leader
-                      ? ` · ${Math.max(1, leader.percentage - (currentItem.progress?.percentage ?? 0))}% behind ${leader.username}`
-                      : ' · Leading the group!'}
-                  </span>
-                ) : (
-                  <span>
-                    {currentItem.progress?.percentage ?? 0}% achieved · Goal:{' '}
-                    {currentItem.progress?.targetPercentage ?? currentItem.challenge.targetPercentage ?? 100}%
-                  </span>
-                )}
+                <span>
+                  Your progress:{' '}
+                  <strong className="text-foreground">
+                    {currentItem.progress?.completedDays ?? 0} / {currentItem.progress?.totalDays ?? 0} days
+                  </strong>{' '}
+                  ({currentItem.progress?.percentage ?? 0}%)
+                </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <ChallengeCheckInStatus
                   isAutoTracked={isAutoTrackedChallenge(currentItem.challenge)}
                   todayCompleted={todayCompleted}
+                  todayPausedFoodLogged={todayPausedFoodLogged}
                   onCheckIn={handleCheckInToday}
                   loading={markingToday}
                   actionLabel="Check in today"
@@ -598,7 +473,7 @@ export function GamificationHub({
                   size="sm"
                   className="border-border bg-card text-foreground hover:bg-muted"
                 >
-                  <Link href={`/protected/groups/${currentItem.groupId}/challenges`}>
+                  <Link href={`/protected/groups/${currentItem.groupId}/challenges?challengeId=${currentItem.challenge.ChallengeID}`}>
                     Details
                     <ArrowRight className="ml-1 h-3.5 w-3.5" />
                   </Link>
@@ -608,7 +483,7 @@ export function GamificationHub({
 
             {upcomingItems.length > 0 && (
               <Link
-                href={`/protected/groups/${upcomingItems[0].groupId}/challenges`}
+                href={`/protected/groups/${upcomingItems[0].groupId}/challenges?challengeId=${upcomingItems[0].challenge.ChallengeID}`}
                 className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 text-xs text-sky-800 transition-colors hover:bg-sky-500/15 dark:text-sky-200"
               >
                 <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
@@ -625,8 +500,8 @@ export function GamificationHub({
         ) : currentUpcoming ? (
           <div className="flex flex-1 flex-col justify-between gap-4">
             <div className="space-y-3.5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
                       <Clock className="h-3 w-3" />
@@ -657,7 +532,7 @@ export function GamificationHub({
                 </div>
 
                 {upcomingItems.length > 1 && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <Button
                       type="button"
                       variant="outline"
@@ -744,7 +619,7 @@ export function GamificationHub({
                 size="sm"
                 className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
-                <Link href={`/protected/groups/${currentUpcoming.groupId}/challenges`}>
+                <Link href={`/protected/groups/${currentUpcoming.groupId}/challenges?challengeId=${currentUpcoming.challenge.ChallengeID}`}>
                   View upcoming challenge
                   <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                 </Link>
@@ -772,16 +647,6 @@ export function GamificationHub({
           </div>
         )}
       </div>
-
-      <BadgeSelectionModal
-        profileId={profileId}
-        isOpen={isBadgeModalOpen}
-        onClose={() => setIsBadgeModalOpen(false)}
-        onSuccess={() => {
-          void refetchPrimaryBadge();
-          toast.success('Profile badge updated!');
-        }}
-      />
     </section>
   );
 }

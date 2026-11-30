@@ -12,14 +12,11 @@ import { ExistingFood, FoodItem } from "./types";
 import { getKcalFromFood } from "./utils";
 import { useFoodSearch } from "./hooks/useFoodSearch";
 import { useGlobalNotification } from "@/lib/contexts/NotificationContext";
+import { TheMealDBAutocomplete, type TheMealDBProduct } from "@/components/common/TheMealDBAutocomplete";
 
 type FoodModalMode = 'search' | 'create' | 'edit';
 type PreferenceObject = { id?: number; name?: string; PreferenceID?: number };
 type RestrictionObject = { id?: number; name?: string; RestrictionID?: number };
-
-interface KorvenProduct {
-  name: string;
-}
 
 type Props = {
   apiBase: string;
@@ -50,10 +47,7 @@ export default function FoodModal(props: Props) {
   const [showAllEditPreferences, setShowAllEditPreferences] = useState(false);
   const [showAllEditRestrictions, setShowAllEditRestrictions] = useState(false);
 
-  // Korven API states
-  const [korvenProducts, setKorvenProducts] = useState<KorvenProduct[]>([]);
-  const [isLoadingKorven, setIsLoadingKorven] = useState(false);
-  const [showKorvenOptions, setShowKorvenOptions] = useState(false);
+  // TheMealDB selection state
   const [selectedKorvenProduct, setSelectedKorvenProduct] = useState<string | null>(null);
 
   // Internal state for form fields
@@ -82,50 +76,27 @@ export default function FoodModal(props: Props) {
 
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // Function to check if a name contains connectors (for meal names)
-  const hasConnectors = (name: string): boolean => {
-    const connectors = ['con', 'y', 'de', 'al', 'en', 'para', 'sin', 'a', 'el', 'la', 'los', 'las'];
-    const words = name.toLowerCase().split(/\s+/);
-    return words.some(word => connectors.includes(word));
-  };
-
-  // Fetch Korven products
-  useEffect(() => {
-    if (!open || mode !== 'create') return;
-
-    const fetchKorvenProducts = async () => {
-      setIsLoadingKorven(true);
+  const handleSelectTheMealDBSuggestion = async (product: TheMealDBProduct) => {
+    setName(product.name);
+    setSelectedKorvenProduct(product.name);
+    setIsKorvenInspired(true);
+    if (product.thumb && !createIcon) {
+      setCreateIcon(product.thumb);
+    }
+    if (kcalPerUnit === "" || kcalPerUnit === 0) {
       try {
-        const response = await fetch('/api/korven-products', {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-          },
-        });
-        if (response.ok) {
-          const products = await response.json() as KorvenProduct[];
-          // Filter based on forMeal flag
-          const filtered = products.filter(product => {
-            const type = (product as { type?: 'meal' | 'food' }).type;
-            if (forMeal) {
-              return type ? type === 'meal' : hasConnectors(product.name);
-            } else {
-              return type ? type === 'food' : !hasConnectors(product.name);
-            }
-          });
-          setKorvenProducts(filtered);
-        } else {
-          console.error('Korven API returned status:', response.status);
+        const res = await fetch(`/api/nutrition-lookup?q=${encodeURIComponent(product.name)}`);
+        if (res.ok) {
+          const data = (await res.json()) as { kcal?: number | null };
+          if (typeof data.kcal === 'number' && data.kcal > 0) {
+            setKcalPerUnit(data.kcal);
+          }
         }
-      } catch (error) {
-        console.error('Error fetching Korven products:', error);
-      } finally {
-        setIsLoadingKorven(false);
+      } catch {
+        // Optional calorie lookup
       }
-    };
-
-    fetchKorvenProducts();
-  }, [open, mode, forMeal]);
+    }
+  };
 
   // Reset form when modal opens/closes or mode changes
   useEffect(() => {
@@ -142,7 +113,6 @@ export default function FoodModal(props: Props) {
       setQuery("");
       setActiveIndex(-1);
       setIsSubmitting(false);
-      setShowKorvenOptions(false);
       setSelectedKorvenProduct(null);
       setIsKorvenInspired(false);
       return;
@@ -997,74 +967,10 @@ export default function FoodModal(props: Props) {
           ) : (
             // CREATE MODE - Full form
             <div className="space-y-4">
-              {/* TheMealDB Suggestions Section */}
-              {!editingItem && (
-                <div className="bg-muted/50 border border-border rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <Hexagon className="w-5 h-5 text-primary fill-primary/15" />
-                      <Label className="text-foreground text-sm font-semibold">
-                        TheMealDB Suggestions
-                      </Label>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowKorvenOptions(!showKorvenOptions)}
-                      className="text-xs text-primary hover:text-foreground underline"
-                    >
-                      {showKorvenOptions ? 'Hide' : 'Show'} options
-                    </button>
-                  </div>
-
-                  {showKorvenOptions && (
-                    <div className="space-y-2">
-                      {isLoadingKorven ? (
-                        <div className="flex items-center justify-center gap-2 text-primary py-4">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="text-sm">Loading suggestions...</span>
-                        </div>
-                      ) : korvenProducts.length > 0 ? (
-                        <div className="max-h-40 overflow-y-auto space-y-1">
-                          {korvenProducts.map((product, index) => (
-                            <button
-                              key={index}
-                              type="button"
-                              onClick={() => {
-                                setName(product.name);
-                                setSelectedKorvenProduct(product.name);
-                                setIsKorvenInspired(true);
-                              }}
-                              className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${selectedKorvenProduct === product.name
-                                ? 'bg-primary text-primary-foreground border border-border'
-                                : 'bg-muted text-foreground hover:bg-accent border border-border'
-                                }`}
-                            >
-                              {product.name}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground text-center py-3">
-                          {forMeal
-                            ? 'No suggested meals available.'
-                            : 'No suggested ingredients available.'}
-                        </p>
-                      )}
-                      {selectedKorvenProduct && (
-                        <div className="text-xs text-primary bg-muted border border-border rounded p-2 flex items-center gap-2">
-                          <Hexagon className="w-3 h-3 fill-primary/15" />
-                          <span>Selected suggestion: <strong>{selectedKorvenProduct}</strong></span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Basic Info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-foreground text-sm mb-2 block flex items-center gap-2">
+                  <Label className="text-foreground text-sm mb-2 flex items-center gap-2">
                     Food Name
                     {isKorvenInspired && (
                       <span className="text-xs bg-primary/10 text-primary border border-primary/25 px-2 py-0.5 rounded-full flex items-center gap-1">
@@ -1073,23 +979,36 @@ export default function FoodModal(props: Props) {
                       </span>
                     )}
                   </Label>
-                  <input
-                    type="text"
-                    placeholder="Enter food name"
+                  <TheMealDBAutocomplete
+                    type={forMeal ? 'meal' : 'food'}
                     value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      // Clear Korven inspired flag if user manually changes the name
-                      if (selectedKorvenProduct && e.target.value !== selectedKorvenProduct) {
+                    placeholder="Type a food name to search TheMealDB or create your own..."
+                    disabled={isSubmitting}
+                    disableCustomOption={Boolean(
+                      name.trim() &&
+                        (!editingItem || editingItem.name !== name.trim()) &&
+                        checkFoodNameExists(name)
+                    )}
+                    inputClassName={`${inputClass} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${
+                      name.trim() && checkFoodNameExists(name)
+                        ? 'border-red-500 focus:ring-red-500'
+                        : ''
+                    }`}
+                    onChange={(nextValue) => {
+                      setName(nextValue);
+                      if (selectedKorvenProduct && nextValue !== selectedKorvenProduct) {
                         setIsKorvenInspired(false);
                         setSelectedKorvenProduct(null);
                       }
                     }}
-                    disabled={isSubmitting}
-                    className={`${inputClass} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${name.trim() && checkFoodNameExists(name)
-                      ? 'border-red-500 focus:ring-red-500'
-                      : ''
-                      }`}
+                    onSelectSuggestion={(product) => {
+                      void handleSelectTheMealDBSuggestion(product);
+                    }}
+                    onChooseCustom={(customName) => {
+                      setName(customName);
+                      setIsKorvenInspired(false);
+                      setSelectedKorvenProduct(null);
+                    }}
                   />
                   {/* Show validation messages based on whether we're editing or creating */}
                   {editingItem ? (

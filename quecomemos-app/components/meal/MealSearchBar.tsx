@@ -48,12 +48,19 @@ export function MealSearchBar({
   isGroupMode = false,
   showAdvancedFilters = false
 }: MealSearchBarProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => selectedMeal?.name || '');
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showFilters, setShowFilters] = useState(false);
   const [allPreferences, setAllPreferences] = useState<Preference[]>([]);
   const [allRestrictions, setAllRestrictions] = useState<DietaryRestriction[]>([]);
+
+  useEffect(() => {
+    if (selectedMeal?.name) {
+      setQuery(selectedMeal.name);
+      setShowDropdown(false);
+    }
+  }, [selectedMeal?.MealID, selectedMeal?.name]);
 
   const [filters, setFilters] = useState<SearchFilters>({
     searchTerm: '',

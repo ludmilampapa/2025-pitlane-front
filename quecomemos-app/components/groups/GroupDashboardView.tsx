@@ -16,12 +16,11 @@ import {
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { API_BASE_URL } from '@/lib/config/api';
 import { useUser } from '@/lib/contexts/UserContext';
 import { useCalorieProgressRefresh } from '@/lib/contexts/CalorieProgressContext';
-import { ChallengeRanking } from '@/components/challenges/ChallengeRanking';
 import { ChallengeCheckInStatus } from '@/components/challenges/ChallengeCheckInStatus';
+import { ChallengeRaceTrack } from '@/components/challenges/ChallengeRaceTrack';
 import { WeeklyMenuCalendar } from '@/components/groups/WeeklyMenuCalendar';
 import { useChallengeStreak } from '@/lib/hooks/useChallengeStreak';
 import { formatLocalYMD, useWeeklyMenu } from '@/lib/hooks/useWeeklyMenu';
@@ -303,7 +302,7 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
         <CardContent className="p-5">
           {selectedChallenge ? (
             <div className="grid gap-5 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-6">
+              <div className="flex flex-col justify-between space-y-4 lg:col-span-5">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-lg font-bold text-foreground">
@@ -355,28 +354,34 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
                   )}
                 </div>
 
-                <div className="space-y-2 rounded-xl border border-border bg-background p-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-foreground">Your progress</span>
-                    <span className="font-bold tabular-nums text-primary">
-                      {completedDays} / {totalDays} days ({percentage}%)
-                    </span>
-                  </div>
-                  <Progress value={Math.min(100, percentage)} className="h-2.5" />
+                <div className="space-y-3">
+                  <p className="text-xs text-muted-foreground">
+                    Your progress:{' '}
+                    <strong className="text-foreground">
+                      {completedDays} / {totalDays} days
+                    </strong>{' '}
+                    ({percentage}%)
+                  </p>
+                  <ChallengeCheckInStatus
+                    isAutoTracked={isAutoTrackedChallenge(selectedChallenge)}
+                    todayCompleted={completedToday}
+                    todayPausedFoodLogged={Boolean(progress?.todayPausedFoodLogged)}
+                    onCheckIn={streakHook.markToday}
+                    actionLabel="Complete today"
+                    fullWidth
+                  />
                 </div>
-
-                <ChallengeCheckInStatus
-                  isAutoTracked={isAutoTrackedChallenge(selectedChallenge)}
-                  todayCompleted={completedToday}
-                  onCheckIn={streakHook.markToday}
-                  actionLabel="Complete today"
-                  autoHint="Auto-tracked · Log at least 1 meal today without paused foods"
-                  fullWidth
-                />
               </div>
 
-              <div className="lg:col-span-6 lg:border-l lg:border-border lg:pl-5">
-                <ChallengeRanking ranking={ranking} currentProfileId={profileId} />
+              <div className="lg:col-span-7 lg:border-l lg:border-border lg:pl-5">
+                <ChallengeRaceTrack
+                  ranking={ranking}
+                  currentProfileId={profileId}
+                  totalDays={totalDays}
+                  targetPercentage={selectedChallenge.targetPercentage ?? 100}
+                  myCompletedDays={completedDays}
+                  myPercentage={percentage}
+                />
               </div>
             </div>
           ) : upcomingChallenges.length > 0 ? (
@@ -404,7 +409,11 @@ export function GroupDashboardView({ groupId, profileId, isAdmin }: GroupDashboa
               <Button
                 type="button"
                 size="sm"
-                onClick={() => router.push(`/protected/groups/${groupId}/challenges`)}
+                onClick={() =>
+                  router.push(
+                    `/protected/groups/${groupId}/challenges?challengeId=${upcomingChallenges[0].ChallengeID}`
+                  )
+                }
                 className="shrink-0 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 <Trophy className="mr-1.5 h-4 w-4" />

@@ -9,7 +9,9 @@ import {
   CheckCheck,
   ChefHat,
   Flame,
+  Pencil,
   RefreshCw,
+  Trash2,
   Trophy,
   UserPlus,
   Utensils,
@@ -98,6 +100,18 @@ export function NavbarNotificationsBell() {
             <Flame className="h-4 w-4" />
           </span>
         );
+      case 'challenge_updated':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+            <Pencil className="h-4 w-4" />
+          </span>
+        );
+      case 'challenge_deleted':
+        return (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">
+            <Trash2 className="h-4 w-4" />
+          </span>
+        );
       case 'consumption_logged':
         return (
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
@@ -177,7 +191,7 @@ export function NavbarNotificationsBell() {
                 <Bell className="mx-auto h-8 w-8 text-muted-foreground/50" />
                 <p className="mt-2 text-sm font-medium text-foreground">You&apos;re all caught up</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Votes, menu proposals, group invitations, unlocked badges, new challenges, logged consumptions, and created meals or foods will appear here.
+                  Votes, menu proposals, group invitations, unlocked badges, challenge updates, logged consumptions, and created meals or foods will appear here.
                 </p>
               </div>
             ) : (
@@ -188,9 +202,8 @@ export function NavbarNotificationsBell() {
                     key={item.id}
                     type="button"
                     onClick={() => handleOpenItem(item)}
-                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 ${
-                      isUnread ? 'bg-primary/5' : ''
-                    }`}
+                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 ${isUnread ? 'bg-primary/5' : ''
+                      }`}
                   >
                     {renderIcon(item.type)}
                     <div className="min-w-0 flex-1">

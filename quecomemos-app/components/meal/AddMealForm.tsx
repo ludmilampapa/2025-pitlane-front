@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { API_BASE_URL } from "@/lib/config/api";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,16 +15,8 @@ import { useFormSubmission, useDietaryRestrictions } from "./hooks/useFormHelper
 import FoodsList from "./FoodsList";
 import MealExtras from "./MealExtras";
 import FoodModal from "./FoodModal";
+import { TheMealDBAutocomplete, type TheMealDBProduct } from "@/components/common/TheMealDBAutocomplete";
 import { Hexagon, Loader2 } from "lucide-react";
-
-interface KorvenProduct {
-  name: string;
-  type?: 'meal' | 'food';
-  category?: string;
-  area?: string;
-  thumb?: string;
-  ingredients?: string[];
-}
 
 type Props = AddMealFormProps & { onClose?: () => void };
 
@@ -35,12 +27,8 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
   // Basic meal info
   const [mealName, setMealName] = useState(initialMealName || "");
   const [description, setDescription] = useState("");
+  const [mealThumb, setMealThumb] = useState<string | null>(null);
   const [isMealKorvenInspired, setIsMealKorvenInspired] = useState(false);
-  
-  // Korven API states for meal names
-  const [korvenMealProducts, setKorvenMealProducts] = useState<KorvenProduct[]>([]);
-  const [isLoadingKorvenMeals, setIsLoadingKorvenMeals] = useState(false);
-  const [showKorvenMealOptions, setShowKorvenMealOptions] = useState(false);
   const [selectedKorvenMealProduct, setSelectedKorvenMealProduct] = useState<string | null>(null);
   const [isImportingIngredients, setIsImportingIngredients] = useState(false);
   
@@ -68,43 +56,11 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
 
   const suggestedMealName = useMealNameSuggestion(foods);
 
-  // Function to check if a name contains connectors (for meal names)
-  const hasConnectors = (name: string): boolean => {
-    const connectors = ['con', 'y', 'de', 'al', 'en', 'para', 'sin', 'a', 'el', 'la', 'los', 'las'];
-    const words = name.toLowerCase().split(/\s+/);
-    return words.some(word => connectors.includes(word));
-  };
-
-  const fetchKorvenMealProducts = async () => {
-    setIsLoadingKorvenMeals(true);
-    try {
-      const response = await fetch('/api/korven-products', {
-        method: 'GET',
-        cache: 'no-store',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-      if (response.ok) {
-        const products = await response.json() as KorvenProduct[];
-        const filtered = products.filter(product =>
-          product.type ? product.type === 'meal' : hasConnectors(product.name)
-        );
-        setKorvenMealProducts(filtered);
-      } else {
-        console.error('TheMealDB API proxy returned status:', response.status);
-      }
-    } catch (error) {
-      console.error('Error fetching suggested meals:', error);
-    } finally {
-      setIsLoadingKorvenMeals(false);
-    }
-  };
-
-  const handleSelectSuggestedMeal = async (product: KorvenProduct) => {
+  const handleSelectSuggestedMeal = async (product: TheMealDBProduct) => {
     setMealName(product.name);
     setSelectedKorvenMealProduct(product.name);
     setIsMealKorvenInspired(true);
+    setMealThumb(product.thumb || null);
 
     if (!description.trim() && (product.category || product.area)) {
       setDescription([product.category, product.area].filter(Boolean).join(' · '));
@@ -181,11 +137,6 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
       setIsImportingIngredients(false);
     }
   };
-
-  useEffect(() => {
-    fetchKorvenMealProducts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const openAddFoodModal = (index: number | null = null) => {
     setEditingIndex(index);
@@ -317,9 +268,6 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
         });
       }
 
-      console.log('=== FRONTEND MEAL CREATION DEBUG ===');
-      console.log('Sending meal with mealFoods:', mealFoods);
-
       // Now create the meal with the food IDs and quantities
       const mealResponse = await fetch(`${API_BASE_URL}/meals`, {
         method: "POST",
@@ -329,6 +277,7 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
           description,
           profileId: userData.profile!.id,
           mealFoods: mealFoods,
+          ...(mealThumb ? { svgLink: mealThumb } : {}),
         }),
       });
 
@@ -349,6 +298,7 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
       // Reset form
       setMealName(""); 
       setDescription(""); 
+      setMealThumb(null);
       clearFoods();
     });
   };
@@ -369,101 +319,12 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* TheMealDB Meal Name Inspiration */}
-        <div className="bg-muted/50 border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Hexagon className="w-5 h-5 text-primary fill-primary/15" />
-              <span className="text-foreground text-sm font-semibold">
-                TheMealDB Suggestions
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !showKorvenMealOptions;
-                setShowKorvenMealOptions(next);
-                if (next && korvenMealProducts.length === 0 && !isLoadingKorvenMeals) {
-                  fetchKorvenMealProducts();
-                }
-              }}
-              className="text-xs text-primary hover:text-foreground underline"
-            >
-              {showKorvenMealOptions ? 'Hide' : 'Show'} options
-            </button>
-          </div>
-          
-          {showKorvenMealOptions && (
-            <div className="space-y-2">
-              {isLoadingKorvenMeals ? (
-                <div className="flex items-center justify-center gap-2 text-primary py-4">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="text-sm">Loading suggestions...</span>
-                </div>
-              ) : korvenMealProducts.length > 0 ? (
-                <div className="max-h-56 overflow-y-auto space-y-1.5">
-                  {korvenMealProducts.map((product, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => void handleSelectSuggestedMeal(product)}
-                      className={`w-full text-left px-2.5 py-2 rounded-lg text-sm transition-colors flex items-center gap-3 ${
-                        selectedKorvenMealProduct === product.name
-                          ? 'bg-primary text-primary-foreground border border-border'
-                          : 'bg-card text-foreground hover:bg-accent border border-border'
-                      }`}
-                    >
-                      {product.thumb && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={product.thumb}
-                          alt={product.name}
-                          loading="lazy"
-                          className="w-10 h-10 rounded-md object-cover shrink-0 bg-muted"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium truncate">{product.name}</div>
-                        {(product.category || product.area) && (
-                          <div className={`text-xs truncate ${
-                            selectedKorvenMealProduct === product.name
-                              ? 'text-primary-foreground/80'
-                              : 'text-muted-foreground'
-                          }`}>
-                            {[product.category, product.area].filter(Boolean).join(' · ')}
-                          </div>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground text-center py-3">
-                  No suggested meals available.
-                </p>
-              )}
-              {isImportingIngredients && (
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-2 text-xs text-primary">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Importing ingredients &amp; calories from TheMealDB + Open Food Facts...
-                </div>
-              )}
-              {selectedKorvenMealProduct && !isImportingIngredients && (
-                <div className="text-xs text-primary bg-card border border-border rounded p-2 flex items-center gap-2">
-                  <Hexagon className="w-3 h-3 fill-primary/15" />
-                  <span>
-                    Selected suggestion: <strong>{selectedKorvenMealProduct}</strong> — ingredients auto-filled below!
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* nombre + sugerencia */}
+        {/* Meal Name with live TheMealDB suggestions */}
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <label className="text-foreground text-sm">Meal Name</label>
+            <label htmlFor="add-meal-name" className="text-foreground text-sm font-medium">
+              Meal Name
+            </label>
             {isMealKorvenInspired && (
               <span className="text-xs bg-primary/10 text-primary border border-primary/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                 <Hexagon className="w-3 h-3 fill-primary/20" />
@@ -471,22 +332,46 @@ export default function AddMealForm({ onFoodAdded, onClose, initialMealName }: P
               </span>
             )}
           </div>
-          <input
-            type="text"
-            placeholder="Meal Name"
+          <TheMealDBAutocomplete
+            id="add-meal-name"
+            type="meal"
             value={mealName}
-            onChange={(e) => {
-              setMealName(e.target.value);
-              // Clear Korven inspired flag if user manually changes the name
-              if (selectedKorvenMealProduct && e.target.value !== selectedKorvenMealProduct) {
+            placeholder="Type a meal name to search TheMealDB or create your own..."
+            inputClassName={COMMON_STYLES.INPUT_CLASS}
+            onChange={(nextValue) => {
+              setMealName(nextValue);
+              if (selectedKorvenMealProduct && nextValue !== selectedKorvenMealProduct) {
                 setIsMealKorvenInspired(false);
                 setSelectedKorvenMealProduct(null);
+                setMealThumb(null);
               }
             }}
-            className={COMMON_STYLES.INPUT_CLASS}
+            onSelectSuggestion={(product) => {
+              void handleSelectSuggestedMeal(product);
+            }}
+            onChooseCustom={(customName) => {
+              setMealName(customName);
+              setIsMealKorvenInspired(false);
+              setSelectedKorvenMealProduct(null);
+              setMealThumb(null);
+            }}
           />
+          {isImportingIngredients && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2 text-xs text-primary">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Importing ingredients &amp; calories from TheMealDB + Open Food Facts...
+            </div>
+          )}
+          {selectedKorvenMealProduct && !isImportingIngredients && (
+            <div className="mt-2 text-xs text-primary bg-muted/40 border border-border rounded-lg p-2 flex items-center gap-2">
+              <Hexagon className="w-3.5 h-3.5 shrink-0 fill-primary/15" />
+              <span>
+                Selected from TheMealDB: <strong>{selectedKorvenMealProduct}</strong> — ingredients auto-filled below.
+              </span>
+            </div>
+          )}
           {!mealName && suggestedMealName && (
-            <div className={`mt-1 text-sm ${COMMON_STYLES.TEXT_AMBER_MUTED} flex items-center gap-2`}>
+            <div className={`mt-1.5 text-sm ${COMMON_STYLES.TEXT_AMBER_MUTED} flex items-center gap-2`}>
               <span className="opacity-80">Suggestion:</span>
               <span className="px-2 py-0.5 rounded bg-card border border-border text-foreground">
                 {suggestedMealName}

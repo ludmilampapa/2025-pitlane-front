@@ -39,11 +39,10 @@ export class MealService {
     mealData: RegisterMealData,
     profileId: string,
     mealName: string,
-    triggerCalorieRefresh?: () => void
+    triggerCalorieRefresh?: () => void,
+    options?: { momentLabel?: string }
   ): Promise<MealRegistrationResult> {
     try {
-      console.log('Attempting to register meal:', mealData);
-
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
       
@@ -56,7 +55,13 @@ export class MealService {
 
       // Calculate quantity based on portions (default to 1 for full meal)
       const quantity = mealData.portions?.portionFraction || 1;
-      const description = `Consumption of ${mealName} at ${formatArgentinaDateTime(mealData.date)}`;
+      const momentLabel = options?.momentLabel?.trim();
+      const name = momentLabel
+        ? `${mealName} (${momentLabel})`
+        : `Consumption of ${mealName} at ${formatArgentinaDateTime(mealData.date)}`;
+      const description = momentLabel
+        ? `Logged for ${momentLabel} at ${formatArgentinaDateTime(mealData.date)}`
+        : name;
 
       const response = await fetch(`${API_BASE_URL}/consumptions/individual`, {
         method: 'POST',
@@ -65,8 +70,8 @@ export class MealService {
           'Authorization': `Bearer ${session.access_token}`
         },
         body: JSON.stringify({
-          name: description,
-          description: description,
+          name,
+          description,
           profileId: profileId,
           meals: [{
             mealId: mealData.mealId,
